@@ -23,13 +23,29 @@ export const TOKENS = {
   MetaAdsClient: Symbol("IMetaAdsClient"),
   ResendClient: Symbol("ResendClient"),
 
-  // ── Config ────────────────────────────────────────────────────────────────
+  // ── Config + Logger ───────────────────────────────────────────────────────
   Config: Symbol("Config"),
+  Logger: Symbol("Logger"),
 
   // ── Ports — Auth ─────────────────────────────────────────────────────────
   UserRepository: Symbol("IUserRepository"),
   SessionStore: Symbol("ISessionStore"),
   EmailPort: Symbol("IEmailPort"),
+
+  // ── Auth Command Handlers ─────────────────────────────────────────────────
+  RegisterHandler: Symbol("RegisterHandler"),
+  LoginHandler: Symbol("LoginHandler"),
+  LogoutHandler: Symbol("LogoutHandler"),
+  RefreshTokenHandler: Symbol("RefreshTokenHandler"),
+  VerifyEmailHandler: Symbol("VerifyEmailHandler"),
+  ForgotPasswordHandler: Symbol("ForgotPasswordHandler"),
+  ResetPasswordHandler: Symbol("ResetPasswordHandler"),
+  CreateApiKeyHandler: Symbol("CreateApiKeyHandler"),
+  RevokeApiKeyHandler: Symbol("RevokeApiKeyHandler"),
+
+  // ── Auth Query Handlers ───────────────────────────────────────────────────
+  GetCurrentUserHandler: Symbol("GetCurrentUserHandler"),
+  ListApiKeysHandler: Symbol("ListApiKeysHandler"),
 
   // ── Ports — Workspace ─────────────────────────────────────────────────────
   WorkspaceRepository: Symbol("IWorkspaceRepository"),

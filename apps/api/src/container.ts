@@ -16,6 +16,15 @@ import { ResendEmailClient } from "./infrastructure/email/resend.client.js";
 import { createStripeClient } from "./infrastructure/billing/stripe.client.js";
 import { createQueues } from "./infrastructure/queue/queues.js";
 
+// ── Auth module ───────────────────────────────────────────────────────────────
+import { PrismaUserRepository } from "./modules/auth/infrastructure/prisma-user.repository.js";
+import { RedisSessionStore } from "./modules/auth/infrastructure/redis-session.store.js";
+import { RegisterHandler } from "./modules/auth/application/commands/register.handler.js";
+import { LoginHandler, LogoutHandler, RefreshTokenHandler } from "./modules/auth/application/commands/login.handler.js";
+import { VerifyEmailHandler, ForgotPasswordHandler, ResetPasswordHandler } from "./modules/auth/application/commands/email.handler.js";
+import { CreateApiKeyHandler, RevokeApiKeyHandler } from "./modules/auth/application/commands/api-key.handler.js";
+import { GetCurrentUserHandler, ListApiKeysHandler } from "./modules/auth/application/queries/auth.queries.js";
+
 /**
  * DI Composition Root
  *
@@ -81,14 +90,30 @@ export function buildContainer(env: Env, logger: Logger) {
   container.registerInstance(TOKENS.BatchExportZipQueue, queues.batchExportZip);
   container.registerInstance(TOKENS.EmailQueue, queues.email);
 
-  // ── Repositories + Domain Ports will be registered here in later phases ───
-  // Example pattern (filled in Phase 3+):
-  //
-  // import { PrismaUserRepository } from './modules/auth/infrastructure/prisma-user.repository.js';
-  // container.registerSingleton<IUserRepository>(TOKENS.UserRepository, PrismaUserRepository);
-  //
-  // import { HeyGenVideoGenerator } from './modules/video/infrastructure/heygen-video-generator.js';
-  // container.registerSingleton<IVideoGenerator>(TOKENS.VideoGenerator, HeyGenVideoGenerator);
+  // ── Auth Module ──────────────────────────────────────────────────────────────
+
+  // Infrastructure ports (Singleton)
+  container.registerSingleton(TOKENS.UserRepository, PrismaUserRepository);
+  container.registerSingleton(TOKENS.SessionStore, RedisSessionStore);
+
+  // Config + Logger instances (needed by handlers)
+  container.registerInstance(TOKENS.Config, env);
+  container.registerInstance(TOKENS.Logger, logger);
+
+  // Command handlers (Transient — fresh per request)
+  container.register(TOKENS.RegisterHandler, { useClass: RegisterHandler });
+  container.register(TOKENS.LoginHandler, { useClass: LoginHandler });
+  container.register(TOKENS.LogoutHandler, { useClass: LogoutHandler });
+  container.register(TOKENS.RefreshTokenHandler, { useClass: RefreshTokenHandler });
+  container.register(TOKENS.VerifyEmailHandler, { useClass: VerifyEmailHandler });
+  container.register(TOKENS.ForgotPasswordHandler, { useClass: ForgotPasswordHandler });
+  container.register(TOKENS.ResetPasswordHandler, { useClass: ResetPasswordHandler });
+  container.register(TOKENS.CreateApiKeyHandler, { useClass: CreateApiKeyHandler });
+  container.register(TOKENS.RevokeApiKeyHandler, { useClass: RevokeApiKeyHandler });
+
+  // Query handlers (Transient)
+  container.register(TOKENS.GetCurrentUserHandler, { useClass: GetCurrentUserHandler });
+  container.register(TOKENS.ListApiKeysHandler, { useClass: ListApiKeysHandler });
 
   return container;
 }

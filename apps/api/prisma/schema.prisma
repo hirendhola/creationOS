@@ -219,11 +219,12 @@ model User {
   googleAccessToken       String?
 
   // Relations
-  sessions               Session[]
-  workspaceMembers       WorkspaceMember[]
-  apiKeys                ApiKey[]
-  inAppNotifications     InAppNotification[]
-  notificationPreference NotificationPreference?
+  sessions                Session[]
+  workspaceMembers        WorkspaceMember[]
+  apiKeys                 ApiKey[]
+  inAppNotifications      InAppNotification[]
+  notificationPreference  NotificationPreference?
+  verificationTokens      VerificationToken[]
 
   @@map("users")
   @@index([email])
@@ -756,4 +757,22 @@ model BrandKit {
   workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
 
   @@map("brand_kits")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// AUTH — Email verification + password reset tokens
+// ─────────────────────────────────────────────────────────────────────────────
+
+model VerificationToken {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId    String   @db.Uuid
+  token     String   @unique
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("verification_tokens")
+  @@index([token])
+  @@index([userId])
 }

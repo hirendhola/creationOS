@@ -1,26 +1,16 @@
 import { defineConfig } from "prisma/config";
 
 /**
- * Prisma 6+ configuration file.
- * The database URL is sourced from the environment — never hardcoded.
- * This file is the Prisma 6 equivalent of the old `datasource url = env(...)` in schema.prisma.
+ * Prisma 6 configuration file.
+ *
+ * DATABASE_URL must be set in the environment before running:
+ *   prisma migrate dev
+ *   prisma migrate deploy
+ *   prisma generate
+ *
+ * The Neon adapter is wired at runtime in prisma.client.ts (not here).
+ * This file only tells the CLI where the schema lives.
  */
 export default defineConfig({
-  earlyAccess: true,
   schema: "./prisma/schema.prisma",
-  migrate: {
-    async adapter() {
-      const { PrismaNeon } = await import("@prisma/adapter-neon");
-      const { neonConfig, Pool } = await import("@neondatabase/serverless");
-      const ws = await import("ws");
-
-      neonConfig.webSocketConstructor = ws.default;
-
-      const pool = new Pool({
-        connectionString: process.env["DATABASE_URL"],
-      });
-
-      return new PrismaNeon(pool);
-    },
-  },
 });

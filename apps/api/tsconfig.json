@@ -1,0 +1,17 @@
+{
+  "extends": "@workspace/typescript-config/server.json",
+  "compilerOptions": {
+    "outDir": "dist",
+    "types": ["bun-types"],
+    "paths": {
+      "@repo/config": ["../../packages/config/src/index.ts"],
+      "@repo/errors": ["../../packages/errors/src/index.ts"],
+      "@repo/events": ["../../packages/events/src/index.ts"],
+      "@repo/logger": ["../../packages/logger/src/index.ts"],
+      "@repo/types": ["../../packages/types/src/index.ts"],
+      "@repo/test-utils": ["../../packages/test-utils/src/index.ts"]
+    }
+  },
+  "include": ["src"],
+  "exclude": ["node_modules", "dist"]
+}

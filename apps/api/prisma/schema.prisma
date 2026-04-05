@@ -1,0 +1,759 @@
+// This is the complete Prisma schema for Performance Creative OS.
+// All tables use gen_random_uuid() for PKs.
+// All tables have createdAt + updatedAt.
+// Soft deletes via nullable deletedAt.
+// All enums are string-based, matching @repo/types enums exactly.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// ENUMS
+// ─────────────────────────────────────────────────────────────────────────────
+
+enum WorkspacePlan {
+  FREE
+  STARTER
+  PRO
+  AGENCY
+}
+
+enum WorkspaceMemberRole {
+  OWNER
+  ADMIN
+  EDITOR
+  VIEWER
+}
+
+enum ApiKeyScope {
+  READ
+  WRITE
+  ADMIN
+}
+
+enum SubscriptionStatus {
+  ACTIVE
+  PAST_DUE
+  CANCELED
+  TRIALING
+  INCOMPLETE
+}
+
+enum CampaignStatus {
+  DRAFT
+  ACTIVE
+  PAUSED
+  ARCHIVED
+}
+
+enum CampaignGoal {
+  BRAND_AWARENESS
+  LEAD_GENERATION
+  CONVERSIONS
+  TRAFFIC
+  APP_INSTALLS
+  VIDEO_VIEWS
+}
+
+enum AdPlatform {
+  META
+  TIKTOK
+  YOUTUBE
+  INSTAGRAM
+}
+
+enum ScriptStatus {
+  DRAFT
+  LOCKED
+  ARCHIVED
+}
+
+enum ScriptAngle {
+  PAIN_POINT
+  SOCIAL_PROOF
+  CURIOSITY
+  DIRECT_OFFER
+  COMPARISON
+}
+
+enum Tone {
+  PROFESSIONAL
+  CASUAL
+  ENERGETIC
+  EMPATHETIC
+  HUMOROUS
+  URGENT
+}
+
+enum HookConfidence {
+  HIGH
+  MEDIUM
+  LOW
+}
+
+enum ActorProviderType {
+  HEYGEN
+  DID
+  CUSTOM
+}
+
+enum ActorGender {
+  MALE
+  FEMALE
+  NON_BINARY
+}
+
+enum ActorAgeGroup {
+  TEEN
+  YOUNG_ADULT
+  ADULT
+  MIDDLE_AGED
+  SENIOR
+}
+
+enum ActorVibe {
+  PROFESSIONAL
+  FRIENDLY
+  AUTHORITATIVE
+  ENERGETIC
+  CALM
+  RELATABLE
+}
+
+enum ActorSetting {
+  OFFICE
+  HOME
+  STUDIO
+  OUTDOOR
+  ABSTRACT
+}
+
+enum VideoStatus {
+  DRAFT
+  QUEUED
+  PROCESSING
+  READY
+  FAILED
+}
+
+enum AspectRatio {
+  NINE_SIXTEEN
+  ONE_ONE
+  SIXTEEN_NINE
+}
+
+enum BackgroundType {
+  COLOR
+  IMAGE
+  VIDEO
+  TRANSPARENT
+}
+
+enum BatchJobStatus {
+  PENDING
+  RUNNING
+  PARTIAL
+  COMPLETED
+  FAILED
+  CANCELED
+}
+
+enum BatchItemStatus {
+  PENDING
+  QUEUED
+  PROCESSING
+  READY
+  FAILED
+  CANCELED
+}
+
+enum ExportFormat {
+  MP4
+  GIF
+  WEBM
+}
+
+enum ExportQuality {
+  HIGH
+  MEDIUM
+  LOW
+}
+
+enum ExportJobStatus {
+  PENDING
+  PROCESSING
+  READY
+  FAILED
+}
+
+enum InsightType {
+  ACTOR_PERFORMANCE
+  HOOK_ANGLE
+  AUDIENCE
+  TIMING
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// AUTH MODULE
+// ─────────────────────────────────────────────────────────────────────────────
+
+model User {
+  id              String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  email           String    @unique
+  name            String
+  avatarUrl       String?
+  passwordHash    String?   // null for OAuth-only users
+  emailVerifiedAt DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  deletedAt       DateTime?
+
+  // OAuth token storage (encrypted)
+  metaAccessToken         String?
+  metaAccessTokenExpiresAt DateTime?
+  googleAccessToken       String?
+
+  // Relations
+  sessions               Session[]
+  workspaceMembers       WorkspaceMember[]
+  apiKeys                ApiKey[]
+  inAppNotifications     InAppNotification[]
+  notificationPreference NotificationPreference?
+
+  @@map("users")
+  @@index([email])
+  @@index([deletedAt])
+}
+
+model Session {
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId       String   @db.Uuid
+  sessionToken String   @unique  // opaque refresh token (hashed)
+  userAgent    String?
+  ipAddress    String?
+  expiresAt    DateTime
+  createdAt    DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("sessions")
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+
+model ApiKey {
+  id          String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  workspaceId String      @db.Uuid
+  userId      String      @db.Uuid
+  name        String
+  keyHash     String      @unique  // SHA-256 hash of the raw key
+  prefix      String               // last 4 chars of key, shown in UI
+  scopes      ApiKeyScope[]
+  expiresAt   DateTime?
+  lastUsedAt  DateTime?
+  createdAt   DateTime    @default(now())
+  deletedAt   DateTime?   // soft delete = revoked
+
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@map("api_keys")
+  @@index([workspaceId])
+  @@index([keyHash])
+  @@index([deletedAt])
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// WORKSPACE MODULE
+// ─────────────────────────────────────────────────────────────────────────────
+
+model Workspace {
+  id              String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name            String
+  slug            String        @unique
+  logoUrl         String?
+  plan            WorkspacePlan @default(FREE)
+  ownerId         String        @db.Uuid
+  settings        Json          @default("{}")
+  onboardingStep  Int           @default(0)
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+  deletedAt       DateTime?
+
+  // Relations
+  members          WorkspaceMember[]
+  campaigns        Campaign[]
+  actors           Actor[]           // custom actors
+  apiKeys          ApiKey[]
+  subscription     Subscription?
+  videoCredits     VideoCredit?
+  invoices         Invoice[]
+  brandKit         BrandKit?
+  inAppNotifications InAppNotification[]
+  insightRecords   InsightRecord[]
+
+  @@map("workspaces")
+  @@index([slug])
+  @@index([ownerId])
+}
+
+model WorkspaceMember {
+  id          String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  workspaceId String              @db.Uuid
+  userId      String              @db.Uuid
+  role        WorkspaceMemberRole @default(VIEWER)
+  inviteEmail String?             // set when pending invite (no userId yet)
+  inviteToken String?             @unique
+  invitedAt   DateTime            @default(now())
+  joinedAt    DateTime?
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([workspaceId, userId])
+  @@map("workspace_members")
+  @@index([workspaceId])
+  @@index([userId])
+  @@index([inviteToken])
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// CAMPAIGN MODULE
+// ─────────────────────────────────────────────────────────────────────────────
+
+model Campaign {
+  id                 String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  workspaceId        String         @db.Uuid
+  name               String
+  status             CampaignStatus @default(DRAFT)
+  goal               CampaignGoal
+  platforms          AdPlatform[]
+  targetAudience     String
+  productDescription String
+  metaAdAccountId    String?
+  createdBy          String         @db.Uuid
+  createdAt          DateTime       @default(now())
+  updatedAt          DateTime       @updatedAt
+  deletedAt          DateTime?
+
+  // Relations
+  workspace           Workspace             @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  scripts             Script[]
+  videos              Video[]
+  batchJobs           BatchJob[]
+  adPerformanceSnapshots AdPerformanceSnapshot[]
+
+  @@map("campaigns")
+  @@index([workspaceId, status])
+  @@index([workspaceId, createdAt])
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// SCRIPT MODULE
+// ─────────────────────────────────────────────────────────────────────────────
+
+model Script {
+  id                String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  campaignId        String       @db.Uuid
+  workspaceId       String       @db.Uuid
+  hookText          String
+  bodyText          String
+  ctaText           String
+  angle             ScriptAngle
+  tone              Tone
+  estimatedDuration Int          // seconds
+  status            ScriptStatus @default(DRAFT)
+
+  // Hook scoring
+  hookScore       Float?
+  hookConfidence  HookConfidence?
+  scoringModel    String?
+
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  // Relations
+  campaign Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  videos   Video[]
+
+  @@map("scripts")
+  @@index([campaignId])
+  @@index([workspaceId, status])
+}
+
+model PromptTemplate {
+  id       String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name     String  // e.g. "script-gen-v3"
+  body     String  // template string with {{variables}}
+  version  Int     @default(1)
+  isActive Boolean @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("prompt_templates")
+  @@unique([name, isActive]) // only one active template per name
+  @@index([name, isActive])
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// ACTOR MODULE
+// ─────────────────────────────────────────────────────────────────────────────
+
+model Actor {
+  id              String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name            String
+  providerId      String            // HeyGen/D-ID internal ID
+  providerType    ActorProviderType
+  gender          ActorGender
+  ageGroup        ActorAgeGroup
+  vibes           ActorVibe[]       // GIN indexed
+  setting         ActorSetting
+  previewVideoUrl String?
+  thumbnailUrl    String?
+  isActive        Boolean           @default(true)
+  isCustom        Boolean           @default(false)
+  workspaceId     String?           @db.Uuid  // null = platform-wide actor
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  workspace Workspace? @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  videos    Video[]
+
+  @@map("actors")
+  @@index([providerType, isActive])
+  @@index([workspaceId])
+  // GIN index on vibes[] defined in migration SQL
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// VIDEO MODULE
+// ─────────────────────────────────────────────────────────────────────────────
+
+model Video {
+  id            String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  campaignId    String      @db.Uuid
+  workspaceId   String      @db.Uuid
+  scriptId      String      @db.Uuid
+  actorId       String      @db.Uuid
+  status        VideoStatus @default(DRAFT)
+  aspectRatio   AspectRatio
+  backgroundId  String?
+  voiceSettings Json        @default("{\"speed\":1,\"pitch\":0,\"voiceId\":\"default\"}")
+
+  // Provider state
+  providerJobId String?     @unique  // sparse unique — null until PROCESSING
+  rawVideoUrl   String?              // HeyGen CDN URL (temp)
+  storedVideoUrl String?             // R2 permanent URL
+
+  // Completion metadata
+  duration    Int?      // seconds
+  generatedAt DateTime?
+
+  // Failure tracking
+  failureReason String?
+  retryCount    Int     @default(0)
+  maxRetries    Int     @default(3)
+
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  // Relations
+  campaign    Campaign     @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  script      Script       @relation(fields: [scriptId], references: [id])
+  actor       Actor        @relation(fields: [actorId], references: [id])
+  composition Composition?
+  exportJobs  ExportJob[]
+  captions    Caption[]
+  batchItems  BatchItem[]
+  adPerformanceSnapshots AdPerformanceSnapshot[]
+
+  @@map("videos")
+  @@index([campaignId, status])
+  @@index([workspaceId, status])
+  @@index([providerJobId])
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// EDITOR MODULE
+// ─────────────────────────────────────────────────────────────────────────────
+
+model Composition {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  videoId     String   @db.Uuid @unique
+  workspaceId String   @db.Uuid
+  config      Json     // Remotion composition JSON
+  version     Int      @default(1)
+  updatedAt   DateTime @updatedAt
+  createdAt   DateTime @default(now())
+
+  // Stored versions for undo (last 10)
+  versionHistory Json[] @default([])
+
+  // Relations
+  video      Video       @relation(fields: [videoId], references: [id], onDelete: Cascade)
+  exportJobs ExportJob[]
+
+  @@map("compositions")
+}
+
+model ExportJob {
+  id            String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  compositionId String          @db.Uuid
+  videoId       String          @db.Uuid
+  workspaceId   String          @db.Uuid
+  format        ExportFormat
+  quality       ExportQuality
+  aspectRatio   AspectRatio
+  status        ExportJobStatus @default(PENDING)
+  outputUrl     String?         // signed R2 URL (24h expiry)
+  lambdaJobId   String?
+  failureReason String?
+  createdAt     DateTime        @default(now())
+  completedAt   DateTime?
+
+  // Relations
+  composition Composition @relation(fields: [compositionId], references: [id], onDelete: Cascade)
+  video       Video       @relation(fields: [videoId], references: [id], onDelete: Cascade)
+
+  @@map("export_jobs")
+  @@index([workspaceId, status])
+}
+
+model Caption {
+  id           String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  videoId      String @db.Uuid
+  startMs      Int
+  endMs        Int
+  text         String
+  speakerLabel String?
+
+  video Video @relation(fields: [videoId], references: [id], onDelete: Cascade)
+
+  @@map("captions")
+  @@index([videoId])
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// BATCH MODULE
+// ─────────────────────────────────────────────────────────────────────────────
+
+model BatchJob {
+  id              String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  workspaceId     String         @db.Uuid
+  campaignId      String         @db.Uuid
+  name            String
+  totalCount      Int
+  queuedCount     Int            @default(0)
+  processingCount Int            @default(0)
+  readyCount      Int            @default(0)
+  failedCount     Int            @default(0)
+  status          BatchJobStatus @default(PENDING)
+  createdBy       String         @db.Uuid
+  createdAt       DateTime       @default(now())
+  completedAt     DateTime?
+
+  // Relations
+  campaign  Campaign    @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  batchItems BatchItem[]
+
+  @@map("batch_jobs")
+  @@index([workspaceId, status])
+  @@index([campaignId])
+}
+
+model BatchItem {
+  id            String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  batchJobId    String          @db.Uuid
+  videoId       String?         @db.Uuid // null until video created
+  scriptData    Json            // snapshot of script at batch creation time
+  actorId       String          @db.Uuid
+  status        BatchItemStatus @default(PENDING)
+  failureReason String?
+
+  batchJob BatchJob @relation(fields: [batchJobId], references: [id], onDelete: Cascade)
+  video    Video?   @relation(fields: [videoId], references: [id])
+
+  @@map("batch_items")
+  @@index([batchJobId, status])
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// ANALYTICS MODULE
+// ─────────────────────────────────────────────────────────────────────────────
+
+model AdPerformanceSnapshot {
+  id          String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  videoId     String     @db.Uuid
+  campaignId  String     @db.Uuid
+  workspaceId String     @db.Uuid
+  platform    AdPlatform
+  date        DateTime   @db.Date  // daily granularity
+
+  impressions Int
+  clicks      Int
+  ctr         Float
+  hookRate    Float      // 3-second view rate
+  spend       Float      // in workspace currency
+  reach       Int
+  frequency   Float
+
+  createdAt DateTime @default(now())
+
+  // Relations
+  video    Video    @relation(fields: [videoId], references: [id], onDelete: Cascade)
+  campaign Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+
+  @@unique([videoId, platform, date])
+  @@map("ad_performance_snapshots")
+  @@index([workspaceId, date])
+  @@index([campaignId, date])
+  @@index([videoId, date])
+}
+
+model InsightRecord {
+  id          String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  workspaceId String      @db.Uuid
+  type        InsightType
+  insight     Json        // typed insight payload
+  generatedAt DateTime    @default(now())
+  isRead      Boolean     @default(false)
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@map("insight_records")
+  @@index([workspaceId, isRead])
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// BILLING MODULE
+// ─────────────────────────────────────────────────────────────────────────────
+
+model Subscription {
+  id                   String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  workspaceId          String             @db.Uuid @unique
+  stripeSubscriptionId String             @unique
+  stripeCustomerId     String             @unique
+  plan                 WorkspacePlan      @default(FREE)
+  status               SubscriptionStatus @default(ACTIVE)
+  currentPeriodStart   DateTime
+  currentPeriodEnd     DateTime
+  cancelAtPeriodEnd    Boolean            @default(false)
+  createdAt            DateTime           @default(now())
+  updatedAt            DateTime           @updatedAt
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@map("subscriptions")
+}
+
+model VideoCredit {
+  id               String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  workspaceId      String   @db.Uuid @unique
+  totalCredits     Int      @default(0)  // from plan (resets each cycle)
+  usedCredits      Int      @default(0)
+  purchasedCredits Int      @default(0)  // add-ons, never reset
+  resetAt          DateTime              // next billing cycle date
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@map("video_credits")
+}
+
+model Invoice {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  workspaceId    String   @db.Uuid
+  stripeInvoiceId String  @unique
+  amount         Int      // in cents
+  currency       String   @default("usd")
+  status         String   // "paid" | "open" | "void" | "uncollectible"
+  pdfUrl         String?
+  createdAt      DateTime @default(now())
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@map("invoices")
+  @@index([workspaceId, createdAt])
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// NOTIFICATION MODULE
+// ─────────────────────────────────────────────────────────────────────────────
+
+model InAppNotification {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  workspaceId String   @db.Uuid
+  userId      String   @db.Uuid
+  type        String   // matches event type string
+  title       String
+  body        String
+  ctaUrl      String?
+  isRead      Boolean  @default(false)
+  createdAt   DateTime @default(now())
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("in_app_notifications")
+  @@index([userId, isRead, createdAt])
+  @@index([workspaceId])
+}
+
+model NotificationPreference {
+  id                 String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId             String  @db.Uuid @unique
+  emailOnVideoReady  Boolean @default(false)
+  emailOnBatchComplete Boolean @default(true)
+  emailOnFailure     Boolean @default(true)
+  weeklyDigest       Boolean @default(true)
+  slackWebhookUrl    String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("notification_preferences")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// BRAND KIT MODULE
+// ─────────────────────────────────────────────────────────────────────────────
+
+model BrandKit {
+  id          String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  workspaceId String  @db.Uuid @unique
+
+  // Brand colors
+  primaryColor   String?  // hex
+  secondaryColor String?  // hex
+  accentColor    String?  // hex
+
+  // Typography
+  fontFamily  String?
+  fontUrl     String?   // Google Fonts or custom upload
+
+  // Logo variants (R2 paths)
+  logoLightUrl String?
+  logoDarkUrl  String?
+  logoSquareUrl String?
+  logomarkUrl  String?
+
+  // Voice defaults
+  defaultVoiceId String?
+  defaultVoiceSpeed Float @default(1.0)
+  defaultVoicePitch Float @default(0)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@map("brand_kits")
+}

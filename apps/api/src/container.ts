@@ -25,6 +25,22 @@ import { VerifyEmailHandler, ForgotPasswordHandler, ResetPasswordHandler } from 
 import { CreateApiKeyHandler, RevokeApiKeyHandler } from "./modules/auth/application/commands/api-key.handler.js";
 import { GetCurrentUserHandler, ListApiKeysHandler } from "./modules/auth/application/queries/auth.queries.js";
 
+// ── Workspace module ─────────────────────────────────────────────────────────────
+import { PrismaWorkspaceRepository } from "./modules/workspace/infrastructure/prisma-workspace.repository.js";
+import {
+  CreateWorkspaceHandler, UpdateWorkspaceHandler, DeleteWorkspaceHandler,
+  InviteMemberHandler, AcceptInviteHandler, ChangeMemberRoleHandler, RemoveMemberHandler,
+} from "./modules/workspace/application/commands/workspace.handlers.js";
+import { GetWorkspaceHandler, ListMyWorkspacesHandler, ListMembersHandler } from "./modules/workspace/application/queries/workspace.queries.js";
+
+// ── Campaign module ─────────────────────────────────────────────────────────────
+import { PrismaCampaignRepository } from "./modules/campaign/infrastructure/prisma-campaign.repository.js";
+import {
+  CreateCampaignHandler, UpdateCampaignHandler, LaunchCampaignHandler,
+  PauseCampaignHandler, ArchiveCampaignHandler, DeleteCampaignHandler,
+} from "./modules/campaign/application/commands/campaign.handlers.js";
+import { GetCampaignHandler, ListCampaignsHandler } from "./modules/campaign/application/queries/campaign.queries.js";
+
 /**
  * DI Composition Root
  *
@@ -114,6 +130,34 @@ export function buildContainer(env: Env, logger: Logger) {
   // Query handlers (Transient)
   container.register(TOKENS.GetCurrentUserHandler, { useClass: GetCurrentUserHandler });
   container.register(TOKENS.ListApiKeysHandler, { useClass: ListApiKeysHandler });
+
+  // ── Workspace Module ──────────────────────────────────────────────────────────────
+
+  container.registerSingleton(TOKENS.WorkspaceRepository, PrismaWorkspaceRepository);
+
+  container.register(TOKENS.CreateWorkspaceHandler, { useClass: CreateWorkspaceHandler });
+  container.register(TOKENS.UpdateWorkspaceHandler, { useClass: UpdateWorkspaceHandler });
+  container.register(TOKENS.DeleteWorkspaceHandler, { useClass: DeleteWorkspaceHandler });
+  container.register(TOKENS.InviteMemberHandler, { useClass: InviteMemberHandler });
+  container.register(TOKENS.AcceptInviteHandler, { useClass: AcceptInviteHandler });
+  container.register(TOKENS.ChangeMemberRoleHandler, { useClass: ChangeMemberRoleHandler });
+  container.register(TOKENS.RemoveMemberHandler, { useClass: RemoveMemberHandler });
+  container.register(TOKENS.GetWorkspaceHandler, { useClass: GetWorkspaceHandler });
+  container.register(TOKENS.ListMyWorkspacesHandler, { useClass: ListMyWorkspacesHandler });
+  container.register(TOKENS.ListMembersHandler, { useClass: ListMembersHandler });
+
+  // ── Campaign Module ──────────────────────────────────────────────────────────────
+
+  container.registerSingleton(TOKENS.CampaignRepository, PrismaCampaignRepository);
+
+  container.register(TOKENS.CreateCampaignHandler, { useClass: CreateCampaignHandler });
+  container.register(TOKENS.UpdateCampaignHandler, { useClass: UpdateCampaignHandler });
+  container.register(TOKENS.LaunchCampaignHandler, { useClass: LaunchCampaignHandler });
+  container.register(TOKENS.PauseCampaignHandler, { useClass: PauseCampaignHandler });
+  container.register(TOKENS.ArchiveCampaignHandler, { useClass: ArchiveCampaignHandler });
+  container.register(TOKENS.DeleteCampaignHandler, { useClass: DeleteCampaignHandler });
+  container.register(TOKENS.GetCampaignHandler, { useClass: GetCampaignHandler });
+  container.register(TOKENS.ListCampaignsHandler, { useClass: ListCampaignsHandler });
 
   return container;
 }

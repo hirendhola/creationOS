@@ -47,6 +47,32 @@ export const TOKENS = {
   GetCurrentUserHandler: Symbol("GetCurrentUserHandler"),
   ListApiKeysHandler: Symbol("ListApiKeysHandler"),
 
+  // ── Workspace Command Handlers ───────────────────────────────────────────
+  CreateWorkspaceHandler: Symbol("CreateWorkspaceHandler"),
+  UpdateWorkspaceHandler: Symbol("UpdateWorkspaceHandler"),
+  DeleteWorkspaceHandler: Symbol("DeleteWorkspaceHandler"),
+  InviteMemberHandler: Symbol("InviteMemberHandler"),
+  AcceptInviteHandler: Symbol("AcceptInviteHandler"),
+  ChangeMemberRoleHandler: Symbol("ChangeMemberRoleHandler"),
+  RemoveMemberHandler: Symbol("RemoveMemberHandler"),
+
+  // ── Workspace Query Handlers ───────────────────────────────────────────
+  GetWorkspaceHandler: Symbol("GetWorkspaceHandler"),
+  ListMyWorkspacesHandler: Symbol("ListMyWorkspacesHandler"),
+  ListMembersHandler: Symbol("ListMembersHandler"),
+
+  // ── Campaign Command Handlers ───────────────────────────────────────────
+  CreateCampaignHandler: Symbol("CreateCampaignHandler"),
+  UpdateCampaignHandler: Symbol("UpdateCampaignHandler"),
+  LaunchCampaignHandler: Symbol("LaunchCampaignHandler"),
+  PauseCampaignHandler: Symbol("PauseCampaignHandler"),
+  ArchiveCampaignHandler: Symbol("ArchiveCampaignHandler"),
+  DeleteCampaignHandler: Symbol("DeleteCampaignHandler"),
+
+  // ── Campaign Query Handlers ───────────────────────────────────────────
+  GetCampaignHandler: Symbol("GetCampaignHandler"),
+  ListCampaignsHandler: Symbol("ListCampaignsHandler"),
+
   // ── Ports — Workspace ─────────────────────────────────────────────────────
   WorkspaceRepository: Symbol("IWorkspaceRepository"),
 

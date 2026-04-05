@@ -93,6 +93,36 @@ export const TOKENS = {
   VideoGenerator: Symbol("IVideoGenerator"),
   VideoStorage: Symbol("IVideoStorage"),
 
+  // ── Script Command Handlers ────────────────────────────────────────────────
+  GenerateScriptHandler: Symbol("GenerateScriptHandler"),
+  UpdateScriptHandler: Symbol("UpdateScriptHandler"),
+  LockScriptHandler: Symbol("LockScriptHandler"),
+  ArchiveScriptHandler: Symbol("ArchiveScriptHandler"),
+  ScoreHooksHandler: Symbol("ScoreHooksHandler"),
+
+  // ── Script Query Handlers ──────────────────────────────────────────────────
+  GetScriptHandler: Symbol("GetScriptHandler"),
+  ListScriptsHandler: Symbol("ListScriptsHandler"),
+
+  // ── Actor Command Handlers ─────────────────────────────────────────────────
+  SyncActorCatalogHandler: Symbol("SyncActorCatalogHandler"),
+  CreateCustomActorHandler: Symbol("CreateCustomActorHandler"),
+  DeleteActorHandler: Symbol("DeleteActorHandler"),
+
+  // ── Actor Query Handlers ───────────────────────────────────────────────────
+  GetActorHandler: Symbol("GetActorHandler"),
+  ListActorsHandler: Symbol("ListActorsHandler"),
+
+  // ── Video Command Handlers ─────────────────────────────────────────────────
+  CreateVideoHandler: Symbol("CreateVideoHandler"),
+  GenerateVideoHandler: Symbol("GenerateVideoHandler"),
+  UpdateVideoStatusHandler: Symbol("UpdateVideoStatusHandler"),
+  DeleteVideoHandler: Symbol("DeleteVideoHandler"),
+
+  // ── Video Query Handlers ───────────────────────────────────────────────────
+  GetVideoHandler: Symbol("GetVideoHandler"),
+  ListVideosHandler: Symbol("ListVideosHandler"),
+
   // ── Ports — Batch ─────────────────────────────────────────────────────────
   BatchJobRepository: Symbol("IBatchJobRepository"),
 

@@ -41,6 +41,29 @@ import {
 } from "./modules/campaign/application/commands/campaign.handlers.js";
 import { GetCampaignHandler, ListCampaignsHandler } from "./modules/campaign/application/queries/campaign.queries.js";
 
+// ── Script module ─────────────────────────────────────────────────────────────
+import { PrismaScriptRepository } from "./modules/script/infrastructure/prisma-script.repository.js";
+import {
+  GenerateScriptHandler, UpdateScriptHandler, LockScriptHandler,
+  ArchiveScriptHandler, ScoreHooksHandler,
+} from "./modules/script/application/commands/script.handlers.js";
+import { GetScriptHandler, ListScriptsHandler } from "./modules/script/application/queries/script.queries.js";
+
+// ── Actor module ──────────────────────────────────────────────────────────────
+import { PrismaActorRepository } from "./modules/actor/infrastructure/prisma-actor.repository.js";
+import {
+  SyncActorCatalogHandler, CreateCustomActorHandler, DeleteActorHandler,
+} from "./modules/actor/application/commands/actor.handlers.js";
+import { GetActorHandler, ListActorsHandler } from "./modules/actor/application/queries/actor.queries.js";
+
+// ── Video module ──────────────────────────────────────────────────────────────
+import { PrismaVideoRepository } from "./modules/video/infrastructure/prisma-video.repository.js";
+import {
+  CreateVideoHandler, GenerateVideoHandler, UpdateVideoStatusHandler, DeleteVideoHandler,
+} from "./modules/video/application/commands/video.handlers.js";
+import { GetVideoHandler, ListVideosHandler } from "./modules/video/application/queries/video.queries.js";
+
+
 /**
  * DI Composition Root
  *
@@ -158,6 +181,41 @@ export function buildContainer(env: Env, logger: Logger) {
   container.register(TOKENS.DeleteCampaignHandler, { useClass: DeleteCampaignHandler });
   container.register(TOKENS.GetCampaignHandler, { useClass: GetCampaignHandler });
   container.register(TOKENS.ListCampaignsHandler, { useClass: ListCampaignsHandler });
+
+  // ── Script Module ──────────────────────────────────────────────────────────────
+
+  container.registerSingleton(TOKENS.ScriptRepository, PrismaScriptRepository);
+
+  container.register(TOKENS.GenerateScriptHandler, { useClass: GenerateScriptHandler });
+  container.register(TOKENS.UpdateScriptHandler, { useClass: UpdateScriptHandler });
+  container.register(TOKENS.LockScriptHandler, { useClass: LockScriptHandler });
+  container.register(TOKENS.ArchiveScriptHandler, { useClass: ArchiveScriptHandler });
+  container.register(TOKENS.ScoreHooksHandler, { useClass: ScoreHooksHandler });
+  container.register(TOKENS.GetScriptHandler, { useClass: GetScriptHandler });
+  container.register(TOKENS.ListScriptsHandler, { useClass: ListScriptsHandler });
+
+  // ── Actor Module ──────────────────────────────────────────────────────────────
+
+  container.registerSingleton(TOKENS.ActorRepository, PrismaActorRepository);
+  // TOKENS.VideoGenerator + TOKENS.HookScorer + TOKENS.ScriptGenerator registered when
+  // infra adapters (HeyGen, Claude) are wired in Phase 6.
+
+  container.register(TOKENS.SyncActorCatalogHandler, { useClass: SyncActorCatalogHandler });
+  container.register(TOKENS.CreateCustomActorHandler, { useClass: CreateCustomActorHandler });
+  container.register(TOKENS.DeleteActorHandler, { useClass: DeleteActorHandler });
+  container.register(TOKENS.GetActorHandler, { useClass: GetActorHandler });
+  container.register(TOKENS.ListActorsHandler, { useClass: ListActorsHandler });
+
+  // ── Video Module ──────────────────────────────────────────────────────────────
+
+  container.registerSingleton(TOKENS.VideoRepository, PrismaVideoRepository);
+
+  container.register(TOKENS.CreateVideoHandler, { useClass: CreateVideoHandler });
+  container.register(TOKENS.GenerateVideoHandler, { useClass: GenerateVideoHandler });
+  container.register(TOKENS.UpdateVideoStatusHandler, { useClass: UpdateVideoStatusHandler });
+  container.register(TOKENS.DeleteVideoHandler, { useClass: DeleteVideoHandler });
+  container.register(TOKENS.GetVideoHandler, { useClass: GetVideoHandler });
+  container.register(TOKENS.ListVideosHandler, { useClass: ListVideosHandler });
 
   return container;
 }

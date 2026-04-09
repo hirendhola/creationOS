@@ -1,0 +1,167 @@
+name: CI
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+
+env:
+  BUN_VERSION: "1.1"
+  NODE_ENV: test
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # ── Typecheck ─────────────────────────────────────────────────────────────────
+  typecheck:
+    name: TypeScript Typecheck
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: ${{ env.BUN_VERSION }}
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Generate Prisma Client
+        run: cd apps/api && bunx prisma generate
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/creation_os_test
+
+      - name: Typecheck — packages/config
+        run: cd packages/config && bunx tsc --noEmit
+
+      - name: Typecheck — packages/errors
+        run: cd packages/errors && bunx tsc --noEmit
+
+      - name: Typecheck — packages/logger
+        run: cd packages/logger && bunx tsc --noEmit
+
+      - name: Typecheck — packages/types
+        run: cd packages/types && bunx tsc --noEmit
+
+      - name: Typecheck — apps/api
+        run: cd apps/api && bunx tsc --noEmit
+
+      - name: Typecheck — apps/worker
+        run: cd apps/worker && bunx tsc --noEmit
+
+  # ── Lint ──────────────────────────────────────────────────────────────────────
+  lint:
+    name: ESLint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: ${{ env.BUN_VERSION }}
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Lint — apps/api
+        run: cd apps/api && bunx eslint src --max-warnings 0
+
+      - name: Lint — apps/worker
+        run: cd apps/worker && bunx eslint src --max-warnings 0
+
+  # ── Unit Tests ────────────────────────────────────────────────────────────────
+  test-unit:
+    name: Unit Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: ${{ env.BUN_VERSION }}
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Run unit tests
+        run: bun test --timeout 10000
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/creation_os_test
+          REDIS_URL: redis://localhost:6379
+          NODE_ENV: test
+
+  # ── Integration Tests ─────────────────────────────────────────────────────────
+  test-integration:
+    name: Integration Tests
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: creation_os_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: ${{ env.BUN_VERSION }}
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Run Prisma migrations
+        run: cd apps/api && bunx prisma migrate deploy
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/creation_os_test
+
+      - name: Run integration tests
+        run: bun test --timeout 30000 "**/*.integration.test.ts"
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/creation_os_test
+          REDIS_URL: redis://localhost:6379
+          NODE_ENV: test
+          PORT: "3001"
+          JWT_PRIVATE_KEY: "test-private-key"
+          JWT_PUBLIC_KEY: "test-public-key"
+          HEYGEN_API_KEY: "test-heygen-key"
+          ANTHROPIC_API_KEY: "sk-ant-test"
+          R2_ACCOUNT_ID: "test"
+          R2_ACCESS_KEY_ID: "test"
+          R2_SECRET_ACCESS_KEY: "test"
+          R2_BUCKET_NAME: "test"
+          STRIPE_SECRET_KEY: "sk_test_placeholder"
+          STRIPE_WEBHOOK_SECRET: "whsec_test"
+          STRIPE_PRICE_STARTER: "price_starter"
+          STRIPE_PRICE_PRO: "price_pro"
+          STRIPE_PRICE_AGENCY: "price_agency"
+          RESEND_API_KEY: "re_test"
+          EMAIL_FROM: "test@creationos.com"
+          META_APP_ID: "test"
+          META_APP_SECRET: "test"
+          META_REDIRECT_URI: "http://localhost:3001/oauth/meta"
+          CORS_ORIGINS: "http://localhost:3001"
+          APP_URL: "http://localhost:3001"
+          API_URL: "http://localhost:3000"

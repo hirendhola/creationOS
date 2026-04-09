@@ -1,0 +1,106 @@
+version: "3.9"
+
+# ── Performance Creative OS — Local Dev Stack ─────────────────────────────────
+#
+# Services:
+#   postgres  — PostgreSQL 16       → localhost:5432
+#   redis     — Redis 7 (Alpine)    → localhost:6379
+#   api       — Hono API (Bun)      → localhost:3000
+#   worker    — BullMQ Worker (Bun) → (no HTTP port)
+#
+# Usage:
+#   bun run docker:dev        # start all services
+#   bun run docker:down       # stop + remove containers (keep volumes)
+#   bun run docker:reset      # stop + remove containers AND volumes
+#
+# ─────────────────────────────────────────────────────────────────────────────
+
+services:
+  # ── PostgreSQL 16 ────────────────────────────────────────────────────────────
+  postgres:
+    image: postgres:16-alpine
+    container_name: creation_os_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: creation_os
+      POSTGRES_PASSWORD: creation_os_dev
+      POSTGRES_DB: creation_os_dev
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U creation_os -d creation_os_dev"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # ── Redis 7 ──────────────────────────────────────────────────────────────────
+  redis:
+    image: redis:7-alpine
+    container_name: creation_os_redis
+    restart: unless-stopped
+    command: redis-server --appendonly yes --maxmemory 256mb --maxmemory-policy allkeys-lru
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # ── API (Hono / Bun) ─────────────────────────────────────────────────────────
+  api:
+    container_name: creation_os_api
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: postgresql://creation_os:creation_os_dev@postgres:5432/creation_os_dev
+      REDIS_URL: redis://redis:6379
+      NODE_ENV: production
+    ports:
+      - "3000:3000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:3000/health/ready || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+  # ── Worker (BullMQ / Bun) ────────────────────────────────────────────────────
+  worker:
+    container_name: creation_os_worker
+    build:
+      context: .
+      dockerfile: apps/worker/Dockerfile
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: postgresql://creation_os:creation_os_dev@postgres:5432/creation_os_dev
+      REDIS_URL: redis://redis:6379
+      NODE_ENV: production
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      api:
+        condition: service_healthy
+
+volumes:
+  postgres_data:
+    driver: local
+  redis_data:
+    driver: local

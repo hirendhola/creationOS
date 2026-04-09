@@ -1,0 +1,17 @@
+{
+  "extends": "@workspace/typescript-config/server.json",
+  "compilerOptions": {
+    "outDir": "dist",
+    "experimentalDecorators": true,
+    "emitDecoratorMetadata": true,
+    "paths": {
+      "@repo/config": ["../../packages/config/src/index.ts"],
+      "@repo/errors": ["../../packages/errors/src/index.ts"],
+      "@repo/events": ["../../packages/events/src/index.ts"],
+      "@repo/logger": ["../../packages/logger/src/index.ts"],
+      "@repo/types": ["../../packages/types/src/index.ts"]
+    }
+  },
+  "include": ["src", "../../packages/config/src", "../../packages/logger/src", "../../packages/types/src", "../../packages/errors/src", "../../packages/events/src"],
+  "exclude": ["node_modules", "dist"]
+}

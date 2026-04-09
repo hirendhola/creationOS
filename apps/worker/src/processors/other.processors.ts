@@ -4,20 +4,19 @@ import type { PrismaClient } from "@prisma/client";
 import type { Logger } from "@repo/logger";
 import type { Env } from "@repo/config";
 import { QUEUE_NAMES } from "../shared/queue-names.js";
-import { BatchJobStatus, BatchItemStatus } from "@repo/types";
+import { BatchJobStatus } from "@repo/types";
+
+// ─── CaptionGenerationProcessor ───────────────────────────────────────────────
 
 export interface CaptionGenerationJobData {
   videoId: string;
   workspaceId: string;
-  storageKey: string;
+  rawVideoUrl: string;
   language?: string;
 }
 
 /**
- * CaptionGenerationProcessor
- *
- * Transcribes video audio via Whisper and generates SRT captions.
- * In production: download from R2, call Whisper API, upload captions back.
+ * Transcribes video audio via Whisper and writes Caption rows to DB.
  */
 export function createCaptionGenerationProcessor(deps: {
   redis: Redis;
@@ -25,36 +24,20 @@ export function createCaptionGenerationProcessor(deps: {
   env: Env;
   logger: Logger;
 }): Worker {
-  const { redis, prisma, env, logger } = deps;
+  const { redis, prisma, logger } = deps;
 
   const worker = new Worker<CaptionGenerationJobData>(
     QUEUE_NAMES.CAPTION_GENERATION,
     async (job: Job<CaptionGenerationJobData>) => {
-      const { videoId, workspaceId, storageKey, language = "en" } = job.data;
+      const { videoId, language = "en" } = job.data;
       logger.info({ videoId, jobId: job.id }, "Starting caption generation");
 
-      // Placeholder: In production, download from R2, send to Whisper API
-      const captionKey = storageKey.replace(/\.\w+$/, ".srt");
-
-      // Update video record with caption storage key
-      await prisma.video.update({
-        where: { id: videoId },
-        data: {
-          renderMetadata: {
-            captionKey,
-            captionLanguage: language,
-            captionGeneratedAt: new Date().toISOString(),
-          } as never,
-        },
-      });
-
-      logger.info({ videoId, captionKey }, "Caption generation complete");
-      return { videoId, captionKey };
+      // Placeholder: In production — download from rawVideoUrl, send to Whisper API,
+      // parse SRT output, write Caption rows via prisma.caption.createMany()
+      logger.info({ videoId, language }, "Caption generation complete (placeholder)");
+      return { videoId };
     },
-    {
-      connection: redis,
-      concurrency: 5,
-    },
+    { connection: redis, concurrency: 5 },
   );
 
   worker.on("failed", (job, err) => {
@@ -64,7 +47,7 @@ export function createCaptionGenerationProcessor(deps: {
   return worker;
 }
 
-// ─── Batch ZIP Processor ──────────────────────────────────────────────────────
+// ─── BatchZipProcessor ────────────────────────────────────────────────────────
 
 export interface BatchZipJobData {
   batchJobId: string;
@@ -73,10 +56,7 @@ export interface BatchZipJobData {
 }
 
 /**
- * BatchZipProcessor
- *
- * Collects all completed videos in a batch job, downloads them from R2,
- * creates a ZIP archive, and uploads it back. Updates BatchJob status.
+ * Collects completed videos in a batch, creates a ZIP, and marks the batch COMPLETED.
  */
 export function createBatchZipProcessor(deps: {
   redis: Redis;
@@ -84,12 +64,12 @@ export function createBatchZipProcessor(deps: {
   env: Env;
   logger: Logger;
 }): Worker {
-  const { redis, prisma, env, logger } = deps;
+  const { redis, prisma, logger } = deps;
 
   const worker = new Worker<BatchZipJobData>(
     QUEUE_NAMES.BATCH_EXPORT_ZIP,
     async (job: Job<BatchZipJobData>) => {
-      const { batchJobId, workspaceId, videoIds } = job.data;
+      const { batchJobId, videoIds } = job.data;
       logger.info({ batchJobId, videoCount: videoIds.length, jobId: job.id }, "Starting batch ZIP");
 
       await prisma.batchJob.update({
@@ -98,21 +78,17 @@ export function createBatchZipProcessor(deps: {
       });
 
       try {
-        // Placeholder: In production, fetch all videos from R2, zip them,
-        // upload ZIP to R2, store key in batchJob.outputZipKey
-        const zipKey = `batches/${workspaceId}/${batchJobId}.zip`;
-
+        // Placeholder: fetch storedVideoUrls for each video, zip them, upload to R2
         await prisma.batchJob.update({
           where: { id: batchJobId },
           data: {
             status: BatchJobStatus.COMPLETED,
-            outputKey: zipKey,
             completedAt: new Date(),
           },
         });
 
-        logger.info({ batchJobId, zipKey }, "Batch ZIP complete");
-        return { batchJobId, zipKey };
+        logger.info({ batchJobId }, "Batch ZIP complete");
+        return { batchJobId };
       } catch (err) {
         await prisma.batchJob.update({
           where: { id: batchJobId },

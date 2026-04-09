@@ -14,8 +14,8 @@ export interface ActorCatalogSyncJobData {
 /**
  * ActorCatalogSyncProcessor
  *
- * Fetches all avatars from HeyGen and upserts them into the local Actor table.
- * Handles pagination, deduplication, and soft-activation of newly available actors.
+ * Fetches all avatars from HeyGen and upserts them into the Actor table.
+ * Global actors (workspaceId = null) are platform-wide and visible to all workspaces.
  */
 export function createActorCatalogSyncProcessor(deps: {
   redis: Redis;
@@ -59,10 +59,7 @@ export function createActorCatalogSyncProcessor(deps: {
 
       for (const avatar of avatars) {
         const existing = await prisma.actor.findFirst({
-          where: {
-            providerId: avatar.avatar_id,
-            providerType: ActorProviderType.HEYGEN,
-          },
+          where: { providerId: avatar.avatar_id, providerType: ActorProviderType.HEYGEN },
         });
 
         if (existing) {
@@ -73,21 +70,24 @@ export function createActorCatalogSyncProcessor(deps: {
               thumbnailUrl: avatar.preview_image_url ?? existing.thumbnailUrl,
               previewVideoUrl: avatar.preview_video_url ?? existing.previewVideoUrl,
               isActive: true,
-              deletedAt: null,
             },
           });
         } else {
           await prisma.actor.create({
             data: {
               id: randomUUID(),
-              workspaceId: null, // Global actor
+              workspaceId: null,
               name: avatar.avatar_name,
               providerType: ActorProviderType.HEYGEN,
               providerId: avatar.avatar_id,
               thumbnailUrl: avatar.preview_image_url ?? null,
               previewVideoUrl: avatar.preview_video_url ?? null,
+              // Required fields — use sensible defaults when HeyGen doesn't provide them
+              gender: "MALE" as never,
+              ageGroup: "ADULT" as never,
+              vibes: [] as never,
+              setting: "STUDIO" as never,
               isCustom: false,
-              metadata: {},
             },
           });
         }

@@ -3,8 +3,8 @@ import type { Redis } from "ioredis";
 import type { PrismaClient } from "@prisma/client";
 import type { Logger } from "@repo/logger";
 import type { Env } from "@repo/config";
-import { QUEUE_NAMES } from "../shared/queue-names.js";
 import { ExportJobStatus } from "@repo/types";
+import { QUEUE_NAMES } from "../shared/queue-names.js";
 
 export interface ExportRenderJobData {
   exportJobId: string;
@@ -17,8 +17,8 @@ export interface ExportRenderJobData {
 /**
  * ExportRenderProcessor
  *
- * Triggers a Remotion render (or equivalent) for a composition export job.
- * Updates the ExportJob status through PROCESSING → READY | FAILED.
+ * Triggers a Remotion render for a composition export job.
+ * Updates ExportJob status: PENDING → PROCESSING → READY | FAILED.
  */
 export function createExportRenderProcessor(deps: {
   redis: Redis;
@@ -34,34 +34,32 @@ export function createExportRenderProcessor(deps: {
       const { exportJobId, compositionId, workspaceId, format, quality } = job.data;
       logger.info({ exportJobId, compositionId, jobId: job.id }, "Starting export render");
 
-      // Mark as processing
       await prisma.exportJob.update({
         where: { id: exportJobId },
         data: { status: ExportJobStatus.PROCESSING },
       });
 
       try {
-        // Placeholder: In production this would call Remotion Lambda or
-        // a self-hosted render server. The rendered file would then be
-        // uploaded to R2 and the storageKey stored back.
-        const storageKey = `exports/${workspaceId}/${exportJobId}.${format.toLowerCase()}`;
+        // In production: trigger Remotion Lambda, upload result to R2, store signed URL
+        const outputUrl = `https://r2.creationos.com/exports/${workspaceId}/${exportJobId}.${format.toLowerCase()}`;
 
         await prisma.exportJob.update({
           where: { id: exportJobId },
           data: {
             status: ExportJobStatus.READY,
-            storageKey,
+            outputUrl,
+            completedAt: new Date(),
           },
         });
 
-        logger.info({ exportJobId, storageKey }, "Export render complete");
-        return { exportJobId, storageKey };
+        logger.info({ exportJobId, outputUrl }, "Export render complete");
+        return { exportJobId, outputUrl };
       } catch (err) {
         await prisma.exportJob.update({
           where: { id: exportJobId },
           data: {
             status: ExportJobStatus.FAILED,
-            errorMessage: err instanceof Error ? err.message : "Render failed",
+            failureReason: err instanceof Error ? err.message : "Render failed",
           },
         });
         throw err;

@@ -20,9 +20,9 @@ export interface VideoGenerationJobData {
  * Flow:
  *   1. Receive job with { videoId, workspaceId, heygenTaskId }
  *   2. Poll HeyGen API for job status
- *   3. If COMPLETED → download/copy to R2, update DB to READY
- *   4. If FAILED → update DB to FAILED with errorMessage
- *   5. If still PROCESSING → throw (BullMQ auto-retries with backoff)
+ *   3. COMPLETED → store rawVideoUrl, update DB to READY
+ *   4. FAILED → update DB to FAILED with failureReason
+ *   5. Still PROCESSING → throw (BullMQ auto-retries with backoff)
  */
 export function createVideoGenerationProcessor(deps: {
   redis: Redis;
@@ -38,7 +38,6 @@ export function createVideoGenerationProcessor(deps: {
       const { videoId, heygenTaskId } = job.data;
       logger.info({ videoId, heygenTaskId, jobId: job.id }, "Processing video generation job");
 
-      // Poll HeyGen for status
       const statusRes = await fetch(
         `https://api.heygen.com/v1/video_status.get?video_id=${heygenTaskId}`,
         {
@@ -64,19 +63,17 @@ export function createVideoGenerationProcessor(deps: {
         };
       };
 
-      const { status, video_url, thumbnail_url, duration, error } = body.data;
+      const { status, video_url, duration, error } = body.data;
 
       if (status === "completed" && video_url) {
-        // Store the HeyGen URL as storageKey for now
-        // In production: copy to R2 and store the R2 key instead
         await prisma.video.update({
           where: { id: videoId },
           data: {
             status: VideoStatus.READY,
-            storageKey: video_url,
-            thumbnailKey: thumbnail_url ?? null,
-            durationSeconds: duration ? Math.round(duration) : null,
-            errorMessage: null,
+            rawVideoUrl: video_url,
+            duration: duration ? Math.round(duration) : null,
+            generatedAt: new Date(),
+            failureReason: null,
           },
         });
 
@@ -89,12 +86,11 @@ export function createVideoGenerationProcessor(deps: {
           where: { id: videoId },
           data: {
             status: VideoStatus.FAILED,
-            errorMessage: error?.message ?? "HeyGen generation failed",
+            failureReason: error?.message ?? "HeyGen generation failed",
           },
         });
 
         logger.error({ videoId, error: error?.message }, "Video generation failed");
-        // Don't throw — job is done (with failure state), no retry needed
         return { status: "FAILED", videoId };
       }
 
@@ -105,7 +101,6 @@ export function createVideoGenerationProcessor(deps: {
     {
       connection: redis,
       concurrency: 5,
-      // Exponential backoff: 10s → 30s → 90s → 270s ...
       settings: {
         backoffStrategy: (attemptsMade: number) =>
           Math.min(10_000 * Math.pow(3, attemptsMade - 1), 300_000),

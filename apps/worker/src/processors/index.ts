@@ -36,7 +36,6 @@ export function startProcessors(
 
   logger.info({ count: workers.length }, "All processors started");
 
-  // Graceful shutdown — close all workers
   const shutdown = async () => {
     logger.info("Closing all workers gracefully...");
     await Promise.all(workers.map((w) => w.close()));

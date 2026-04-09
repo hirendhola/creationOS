@@ -153,6 +153,42 @@ export const TOKENS = {
   ActorCatalogSyncQueue: Symbol("ActorCatalogSyncQueue"),
   BatchExportZipQueue: Symbol("BatchExportZipQueue"),
   EmailQueue: Symbol("EmailQueue"),
+
+  // ── Batch Module ───────────────────────────────────────────────────────────
+  CreateBatchJobHandler: Symbol("CreateBatchJobHandler"),
+  CancelBatchJobHandler: Symbol("CancelBatchJobHandler"),
+  GetBatchJobHandler: Symbol("GetBatchJobHandler"),
+  ListBatchJobsHandler: Symbol("ListBatchJobsHandler"),
+
+  // ── Brand Kit Module ───────────────────────────────────────────────────────
+  UpsertBrandKitHandler: Symbol("UpsertBrandKitHandler"),
+  GetBrandKitHandler: Symbol("GetBrandKitHandler"),
+
+  // ── Billing Module ─────────────────────────────────────────────────────────
+  GetSubscriptionHandler: Symbol("GetSubscriptionHandler"),
+  GetVideoCreditsHandler: Symbol("GetVideoCreditsHandler"),
+  CheckQuotaHandler: Symbol("CheckQuotaHandler"),
+  HandleStripeWebhookHandler: Symbol("HandleStripeWebhookHandler"),
+  ListInvoicesHandler: Symbol("ListInvoicesHandler"),
+
+  // ── Editor Module ──────────────────────────────────────────────────────────
+  GetCompositionHandler: Symbol("GetCompositionHandler"),
+  UpdateCompositionHandler: Symbol("UpdateCompositionHandler"),
+  RequestExportHandler: Symbol("RequestExportHandler"),
+  GetExportJobHandler: Symbol("GetExportJobHandler"),
+  ListExportJobsHandler: Symbol("ListExportJobsHandler"),
+
+  // ── Analytics Module ───────────────────────────────────────────────────────
+  GetPerformanceDataHandler: Symbol("GetPerformanceDataHandler"),
+  GetInsightsHandler: Symbol("GetInsightsHandler"),
+  MarkInsightReadHandler: Symbol("MarkInsightReadHandler"),
+  GenerateInsightHandler: Symbol("GenerateInsightHandler"),
+
+  // ── Notification Module ────────────────────────────────────────────────────
+  GetNotificationsHandler: Symbol("GetNotificationsHandler"),
+  MarkAllReadHandler: Symbol("MarkAllReadHandler"),
+  GetNotificationPreferencesHandler: Symbol("GetNotificationPreferencesHandler"),
+  UpdateNotificationPreferencesHandler: Symbol("UpdateNotificationPreferencesHandler"),
 } as const;
 
 export type TokenKey = keyof typeof TOKENS;

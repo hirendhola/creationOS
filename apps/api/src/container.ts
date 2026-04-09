@@ -64,6 +64,27 @@ import {
 import { GetVideoHandler, ListVideosHandler } from "./modules/video/application/queries/video.queries.js";
 
 
+// ── Phase 7 modules ────────────────────────────────────────────────────────────
+import { CreateBatchJobHandler, CancelBatchJobHandler } from "./modules/batch/application/commands/batch.handlers.js";
+import { GetBatchJobHandler, ListBatchJobsHandler } from "./modules/batch/application/queries/batch.queries.js";
+import { UpsertBrandKitHandler, GetBrandKitHandler } from "./modules/brand-kit/application/brand-kit.handlers.js";
+import {
+  GetSubscriptionHandler, GetVideoCreditsHandler, CheckQuotaHandler,
+  HandleStripeWebhookHandler, ListInvoicesHandler,
+} from "./modules/billing/application/billing.handlers.js";
+import {
+  GetCompositionHandler, UpdateCompositionHandler, RequestExportHandler,
+  GetExportJobHandler, ListExportJobsHandler,
+} from "./modules/editor/application/editor.handlers.js";
+import {
+  GetPerformanceDataHandler, GetInsightsHandler,
+  MarkInsightReadHandler, GenerateInsightHandler,
+} from "./modules/analytics/application/analytics.handlers.js";
+import {
+  GetNotificationsHandler, MarkAllReadHandler,
+  GetNotificationPreferencesHandler, UpdateNotificationPreferencesHandler,
+} from "./modules/notification/application/notification.handlers.js";
+
 /**
  * DI Composition Root
  *
@@ -216,6 +237,42 @@ export function buildContainer(env: Env, logger: Logger) {
   container.register(TOKENS.DeleteVideoHandler, { useClass: DeleteVideoHandler });
   container.register(TOKENS.GetVideoHandler, { useClass: GetVideoHandler });
   container.register(TOKENS.ListVideosHandler, { useClass: ListVideosHandler });
+
+  // ── Batch Module ──────────────────────────────────────────────────────────────
+  container.register(TOKENS.CreateBatchJobHandler, { useClass: CreateBatchJobHandler });
+  container.register(TOKENS.CancelBatchJobHandler, { useClass: CancelBatchJobHandler });
+  container.register(TOKENS.GetBatchJobHandler, { useClass: GetBatchJobHandler });
+  container.register(TOKENS.ListBatchJobsHandler, { useClass: ListBatchJobsHandler });
+
+  // ── Brand Kit Module ──────────────────────────────────────────────────────────
+  container.register(TOKENS.UpsertBrandKitHandler, { useClass: UpsertBrandKitHandler });
+  container.register(TOKENS.GetBrandKitHandler, { useClass: GetBrandKitHandler });
+
+  // ── Billing Module ─────────────────────────────────────────────────────────────
+  container.register(TOKENS.GetSubscriptionHandler, { useClass: GetSubscriptionHandler });
+  container.register(TOKENS.GetVideoCreditsHandler, { useClass: GetVideoCreditsHandler });
+  container.register(TOKENS.CheckQuotaHandler, { useClass: CheckQuotaHandler });
+  container.register(TOKENS.HandleStripeWebhookHandler, { useClass: HandleStripeWebhookHandler });
+  container.register(TOKENS.ListInvoicesHandler, { useClass: ListInvoicesHandler });
+
+  // ── Editor Module ─────────────────────────────────────────────────────────────
+  container.register(TOKENS.GetCompositionHandler, { useClass: GetCompositionHandler });
+  container.register(TOKENS.UpdateCompositionHandler, { useClass: UpdateCompositionHandler });
+  container.register(TOKENS.RequestExportHandler, { useClass: RequestExportHandler });
+  container.register(TOKENS.GetExportJobHandler, { useClass: GetExportJobHandler });
+  container.register(TOKENS.ListExportJobsHandler, { useClass: ListExportJobsHandler });
+
+  // ── Analytics Module ─────────────────────────────────────────────────────────────
+  container.register(TOKENS.GetPerformanceDataHandler, { useClass: GetPerformanceDataHandler });
+  container.register(TOKENS.GetInsightsHandler, { useClass: GetInsightsHandler });
+  container.register(TOKENS.MarkInsightReadHandler, { useClass: MarkInsightReadHandler });
+  container.register(TOKENS.GenerateInsightHandler, { useClass: GenerateInsightHandler });
+
+  // ── Notification Module ────────────────────────────────────────────────────────────
+  container.register(TOKENS.GetNotificationsHandler, { useClass: GetNotificationsHandler });
+  container.register(TOKENS.MarkAllReadHandler, { useClass: MarkAllReadHandler });
+  container.register(TOKENS.GetNotificationPreferencesHandler, { useClass: GetNotificationPreferencesHandler });
+  container.register(TOKENS.UpdateNotificationPreferencesHandler, { useClass: UpdateNotificationPreferencesHandler });
 
   return container;
 }

@@ -20,3 +20,8 @@ export interface IEventBus {
     handler: (event: T) => Promise<void>
   ): void;
 }
+
+/**
+ * BullMQ queue names — single source of truth shared between API and Worker.
+ */
+export { QUEUE_NAMES, type QueueName } from "./queue-names.js";

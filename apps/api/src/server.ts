@@ -1,5 +1,7 @@
 import { Hono } from "hono";
 import { cors } from "hono/cors";
+import { secureHeaders } from "hono/secure-headers";
+import { bodyLimit } from "hono/body-limit";
 import type { Logger } from "@repo/logger";
 import type { Env } from "@repo/config";
 import { requestIdMiddleware } from "./shared/middleware/request-id.middleware.js";
@@ -54,6 +56,30 @@ export function createServer(opts: ServerOptions): Hono<{ Variables: AppContextV
       credentials: true,
       maxAge: 600,
     })
+  );
+
+  // ── 4. Security Headers (C2) ────────────────────────────────────────────
+  app.use("*", secureHeaders({
+    xFrameOptions: "DENY",
+    xContentTypeOptions: "nosniff",
+    referrerPolicy: "strict-origin-when-cross-origin",
+    strictTransportSecurity: opts.env.NODE_ENV === "production"
+      ? "max-age=31536000; includeSubDomains"
+      : false,
+    xDnsPrefetchControl: "off",
+  }));
+
+  // ── 5. Body Size Limit — 128KB global (C3) ─────────────────────────────
+  app.use(
+    "*",
+    bodyLimit({
+      maxSize: 128 * 1024, // 128KB
+      onError: (c) =>
+        c.json(
+          { error: { code: "PAYLOAD_TOO_LARGE", message: "Request body exceeds 128KB limit." } },
+          413,
+        ),
+    }),
   );
 
   // ── 9. Error Handler (registered early, catches errors from all routes) ──

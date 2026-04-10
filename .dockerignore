@@ -1,0 +1,54 @@
+# Docker — ignore large/sensitive files from build context
+# Reduces build time and prevents secret leakage
+
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Version control
+.git
+.gitignore
+.gitattributes
+
+# Dependencies (rebuilt in container)
+node_modules
+*/node_modules
+**/node_modules
+
+# Build outputs
+dist
+*/dist
+**/dist
+.next
+**/.next
+
+# Logs
+*.log
+logs/
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode
+.idea
+*.swp
+*.swo
+
+# Test files
+**/*.test.ts
+**/*.spec.ts
+**/__tests__
+**/test
+coverage/
+
+# Prisma Studio
+.studio
+
+# Turbo cache
+.turbo
+
+# Bun lock (handled by bun install --frozen-lockfile)
+# bun.lock is needed for reproducible builds — do NOT ignore it

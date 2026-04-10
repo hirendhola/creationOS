@@ -1,11 +1,8 @@
 import "reflect-metadata"; // Must be first — required by Tsyringe
 import { env } from "@repo/config";
 import { createLogger } from "@repo/logger";
-import { createPrismaClient } from "./infrastructure/database/prisma.client.js";
-import { createRedisClient } from "./infrastructure/cache/redis.client.js";
 import { createServer } from "./server.js";
-import { buildContainer } from "./container.js";
-import { createQueues } from "./infrastructure/queue/queues.js";
+import { bootstrapInfraAndContainer } from "./container.js";
 
 // ── Phase 3-7 Routers ─────────────────────────────────────────────────────────
 import { createAuthRouter } from "./modules/auth/presentation/auth.router.js";
@@ -26,12 +23,9 @@ const logger = createLogger({ name: "api" });
 async function bootstrap(): Promise<void> {
   logger.info("🚀 Starting Performance Creative OS API...");
 
-  // ── Infrastructure ──────────────────────────────────────────────────────────
-  const prisma = createPrismaClient();
-  const redis = createRedisClient(env);
-
-  // ── DI Container ───────────────────────────────────────────────────────────
-  buildContainer(env, logger);
+  // ── Infrastructure + DI Container (single connection for everything) ────────
+  const { prisma, redis, queues } = bootstrapInfraAndContainer(env, logger);
+  const queueList = Object.values(queues);
 
   // ── Readiness checks ───────────────────────────────────────────────────────
   try {
@@ -49,10 +43,6 @@ async function bootstrap(): Promise<void> {
     logger.error({ err }, "❌ Failed to connect to Redis");
     process.exit(1);
   }
-
-  // ── BullMQ Queues (producers, used for metrics) ────────────────────────────
-  const queues = createQueues(redis);
-  const queueList = Object.values(queues);
 
   // ── Shared router deps ─────────────────────────────────────────────────────
   const routerDeps = { env, redis };

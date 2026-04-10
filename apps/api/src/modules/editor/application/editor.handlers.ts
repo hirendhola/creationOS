@@ -4,6 +4,8 @@ import type { PrismaClient } from "@prisma/client";
 import { CompositionNotFoundError, ExportJobNotFoundError, CompositionVersionConflictError } from "../domain/editor.errors.js";
 import { ExportJobStatus, ExportFormat, ExportQuality, AspectRatio } from "@repo/types";
 import { randomUUID } from "crypto";
+import type { Queue } from "bullmq";
+import type { ExportRenderJobPayload } from "../../../infrastructure/queue/queues.js";
 
 // ─── GetComposition ───────────────────────────────────────────────────────────
 
@@ -72,7 +74,10 @@ export interface RequestExportCommand {
 
 @injectable()
 export class RequestExportHandler {
-  constructor(@inject(TOKENS.PrismaClient) private readonly prisma: PrismaClient) {}
+  constructor(
+    @inject(TOKENS.PrismaClient) private readonly prisma: PrismaClient,
+    @inject(TOKENS.ExportRenderQueue) private readonly exportQueue: Queue<ExportRenderJobPayload>,
+  ) {}
 
   async execute(cmd: RequestExportCommand) {
     const comp = await this.prisma.composition.findFirst({
@@ -93,7 +98,12 @@ export class RequestExportHandler {
       },
     });
 
-    // TODO: Enqueue to export-render queue here
+    // ── B4: Enqueue to export-render queue ───────────────────────────────────
+    await this.exportQueue.add("export-render", { exportJobId: exportJob.id }, {
+      attempts: 2,
+      backoff: { type: "fixed", delay: 60_000 },
+    });
+
     return exportJob;
   }
 }

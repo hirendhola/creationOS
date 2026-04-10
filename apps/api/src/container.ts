@@ -6,7 +6,8 @@ import { TOKENS } from "./shared/tokens.js";
 
 // ── Infrastructure ────────────────────────────────────────────────────────────
 import { createPrismaClient } from "./infrastructure/database/prisma.client.js";
-import { createRedisClient } from "./infrastructure/cache/redis.client.js";
+import { createRedisClient, type RedisClient } from "./infrastructure/cache/redis.client.js";
+import type { PrismaClient } from "@prisma/client";
 import { R2StorageClient } from "./infrastructure/storage/r2.client.js";
 import { InProcessEventBus } from "./infrastructure/event-bus/event-bus.js";
 import { ClaudeClient } from "./infrastructure/ai/claude.client.js";
@@ -32,6 +33,7 @@ import {
   InviteMemberHandler, AcceptInviteHandler, ChangeMemberRoleHandler, RemoveMemberHandler,
 } from "./modules/workspace/application/commands/workspace.handlers.js";
 import { GetWorkspaceHandler, ListMyWorkspacesHandler, ListMembersHandler } from "./modules/workspace/application/queries/workspace.queries.js";
+import { MetaOAuthCallbackHandler } from "./modules/workspace/application/commands/meta-oauth.handler.js";
 
 // ── Campaign module ─────────────────────────────────────────────────────────────
 import { PrismaCampaignRepository } from "./modules/campaign/infrastructure/prisma-campaign.repository.js";
@@ -63,7 +65,6 @@ import {
 } from "./modules/video/application/commands/video.handlers.js";
 import { GetVideoHandler, ListVideosHandler } from "./modules/video/application/queries/video.queries.js";
 
-
 // ── Phase 7 modules ────────────────────────────────────────────────────────────
 import { CreateBatchJobHandler, CancelBatchJobHandler } from "./modules/batch/application/commands/batch.handlers.js";
 import { GetBatchJobHandler, ListBatchJobsHandler } from "./modules/batch/application/queries/batch.queries.js";
@@ -85,27 +86,26 @@ import {
   GetNotificationPreferencesHandler, UpdateNotificationPreferencesHandler,
 } from "./modules/notification/application/notification.handlers.js";
 
+export interface ContainerDeps {
+  prisma: PrismaClient;
+  redis: RedisClient;
+  env: Env;
+  logger: Logger;
+}
+
 /**
  * DI Composition Root
  *
- * This is the ONLY place in the codebase where concrete implementations are
- * bound to their interface tokens. Everything else depends on abstractions.
+ * Accepts pre-created Prisma + Redis instances so main.ts owns the lifecycle
+ * (connect, healthcheck, graceful disconnect) without opening duplicate connections.
  *
- * Per spec §3.1:
- *  - Infrastructure: Singleton scope
- *  - Repositories: Singleton scope
- *  - External ports: Singleton scope
- *  - Event bus: Singleton scope
- *  - Command/Query handlers: Transient scope (created fresh per call)
- *  - Routers: Singleton scope
+ * Returns the same prisma + redis for use in health/metrics endpoints.
  */
-export function buildContainer(env: Env, logger: Logger) {
+export function buildContainer(deps: ContainerDeps): { prisma: PrismaClient; redis: RedisClient; queues: ReturnType<typeof createQueues> } {
+  const { prisma, redis, env, logger } = deps;
+
   // ── Infrastructure — Singleton ─────────────────────────────────────────────
-
-  const prisma = createPrismaClient();
   container.registerInstance(TOKENS.PrismaClient, prisma);
-
-  const redis = createRedisClient(env);
   container.registerInstance(TOKENS.RedisClient, redis);
 
   const r2 = new R2StorageClient(env);
@@ -189,6 +189,7 @@ export function buildContainer(env: Env, logger: Logger) {
   container.register(TOKENS.GetWorkspaceHandler, { useClass: GetWorkspaceHandler });
   container.register(TOKENS.ListMyWorkspacesHandler, { useClass: ListMyWorkspacesHandler });
   container.register(TOKENS.ListMembersHandler, { useClass: ListMembersHandler });
+  container.register(MetaOAuthCallbackHandler, { useClass: MetaOAuthCallbackHandler });
 
   // ── Campaign Module ──────────────────────────────────────────────────────────────
 
@@ -274,5 +275,12 @@ export function buildContainer(env: Env, logger: Logger) {
   container.register(TOKENS.GetNotificationPreferencesHandler, { useClass: GetNotificationPreferencesHandler });
   container.register(TOKENS.UpdateNotificationPreferencesHandler, { useClass: UpdateNotificationPreferencesHandler });
 
-  return container;
+  return { prisma, redis, queues };
+}
+
+/** Convenience: create all infra, build container, return everything. */
+export function bootstrapInfraAndContainer(env: Env, logger: Logger) {
+  const prisma = createPrismaClient();
+  const redis = createRedisClient(env);
+  return buildContainer({ prisma, redis, env, logger });
 }

@@ -3,24 +3,16 @@ import { zValidator } from "@hono/zod-validator";
 import { z } from "zod";
 import { container } from "tsyringe";
 import type { AppContextVariables } from "../../../shared/types/context.js";
-import { authMiddleware } from "../../../shared/middleware/auth.middleware.js";
-import { TOKENS } from "../../../shared/tokens.js";
+import { createAuth } from "../../../shared/utils/create-auth.js";
 import {
-  CreateWorkspaceHandler,
-  UpdateWorkspaceHandler,
-  DeleteWorkspaceHandler,
-  InviteMemberHandler,
-  AcceptInviteHandler,
-  ChangeMemberRoleHandler,
-  RemoveMemberHandler,
+  CreateWorkspaceHandler, UpdateWorkspaceHandler, DeleteWorkspaceHandler,
+  InviteMemberHandler, AcceptInviteHandler, ChangeMemberRoleHandler, RemoveMemberHandler,
 } from "../application/commands/workspace.handlers.js";
 import {
-  GetWorkspaceHandler,
-  ListMyWorkspacesHandler,
-  ListMembersHandler,
+  GetWorkspaceHandler, ListMyWorkspacesHandler, ListMembersHandler,
 } from "../application/queries/workspace.queries.js";
+import { buildMetaAuthUrl, MetaOAuthCallbackHandler } from "../application/commands/meta-oauth.handler.js";
 import { WorkspaceMemberRole } from "@repo/types";
-import type { IUserRepository } from "../../auth/domain/user.repository.interface.js";
 import type { Env } from "@repo/config";
 import type { RedisClient } from "../../../infrastructure/cache/redis.client.js";
 
@@ -55,25 +47,7 @@ export function createWorkspaceRouter(deps: {
   redis: RedisClient;
 }): Hono<{ Variables: AppContextVariables }> {
   const router = new Hono<{ Variables: AppContextVariables }>();
-
-  const auth = authMiddleware({
-    jwtPublicKey: deps.env.JWT_PUBLIC_KEY,
-    logger: undefined as never,
-    apiKeyLookup: async (keyHash) => {
-      const users = container.resolve<IUserRepository>(TOKENS.UserRepository);
-      const key = await users.findApiKeyByHash(keyHash);
-      if (!key || key.deletedAt) return null;
-      return {
-        userId: key.userId,
-        workspaceId: key.workspaceId,
-        email: "",
-        plan: "FREE" as import("@repo/types").WorkspacePlan,
-        role: "EDITOR" as import("@repo/types").WorkspaceMemberRole,
-        apiKeyScopes: key.scopes,
-        isApiKey: true,
-      };
-    },
-  });
+  const auth = createAuth(deps.env);
 
   // ── GET /workspaces — list all workspaces for current user ────────────────
   router.get("/", auth, async (c) => {
@@ -186,6 +160,35 @@ export function createWorkspaceRouter(deps: {
       memberId: c.req.param("memberId"),
     });
     return c.json({ success: true });
+  });
+
+  // ── GET /workspaces/:id/meta/connect — start Meta OAuth ─────────────────────
+  router.get("/:id/meta/connect", auth, (c) => {
+    const url = buildMetaAuthUrl({
+      workspaceId: c.req.param("id"),
+      metaAppId: deps.env.META_APP_ID,
+      metaRedirectUri: deps.env.META_REDIRECT_URI,
+    });
+    return c.redirect(url);
+  });
+
+  // ── GET /workspaces/meta/callback — receive Meta OAuth code ─────────────────
+  router.get("/meta/callback", async (c) => {
+    const code = c.req.query("code");
+    const state = c.req.query("state"); // workspaceId
+    if (!code || !state) {
+      return c.json({ error: { code: "INVALID_OAUTH_CALLBACK", message: "Missing code or state." } }, 400);
+    }
+    const handler = container.resolve(MetaOAuthCallbackHandler);
+    const result = await handler.execute({
+      code,
+      state,
+      metaAppId: deps.env.META_APP_ID,
+      metaAppSecret: deps.env.META_APP_SECRET,
+      metaRedirectUri: deps.env.META_REDIRECT_URI,
+    });
+    // Redirect back to dashboard with success indicator
+    return c.redirect(`${deps.env.APP_URL}/dashboard?meta_connected=true&workspace=${result.workspaceId}`);
   });
 
   return router;

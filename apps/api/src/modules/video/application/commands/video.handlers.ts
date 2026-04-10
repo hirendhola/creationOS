@@ -23,6 +23,7 @@ import type { IActorRepository } from "../../../actor/domain/actor.repository.in
 import type { IScriptRepository } from "../../../script/domain/script.repository.interface.js";
 import { ActorNotFoundError } from "../../../actor/domain/actor.errors.js";
 import { ScriptNotFoundError } from "../../../script/domain/script.errors.js";
+import type { PrismaClient } from "@prisma/client";
 
 // ─── CreateVideo ──────────────────────────────────────────────────────────────
 
@@ -72,6 +73,7 @@ export class GenerateVideoHandler {
     @inject(TOKENS.ScriptRepository) private readonly scripts: IScriptRepository,
     @inject(TOKENS.VideoGenerator) private readonly generator: IVideoGenerator,
     @inject(TOKENS.EventBus) private readonly events: IEventBus,
+    @inject(TOKENS.PrismaClient) private readonly prisma: PrismaClient,
   ) {}
 
   async execute(cmd: GenerateVideoCommand): Promise<VideoRecord> {
@@ -110,6 +112,18 @@ export class GenerateVideoHandler {
     const updated = await this.videos.update(cmd.videoId, {
       status: VideoStatus.QUEUED,
       heygenTaskId: jobResult.jobId,
+    });
+
+    // ── B2: Deduct one credit atomically ─────────────────────────────────────
+    await this.prisma.videoCredit.upsert({
+      where: { workspaceId: cmd.workspaceId },
+      create: {
+        workspaceId: cmd.workspaceId,
+        totalCredits: 0,
+        purchasedCredits: 0,
+        usedCredits: 1,
+      },
+      update: { usedCredits: { increment: 1 } },
     });
 
     await this.events.publish(

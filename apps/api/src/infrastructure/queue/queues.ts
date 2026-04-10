@@ -1,20 +1,8 @@
 import { Queue, type ConnectionOptions } from "bullmq";
+import { QUEUE_NAMES } from "@repo/events";
 
-/**
- * Queue names — single source of truth.
- * Referenced by both producers (API) and consumers (Worker) via @repo/types (or import).
- */
-export const QUEUE_NAMES = {
-  VIDEO_GENERATION: "video-generation",
-  EXPORT_RENDER: "export-render",
-  CAPTION_GENERATION: "caption-generation",
-  META_SYNC: "meta-sync",
-  ACTOR_CATALOG_SYNC: "actor-catalog-sync",
-  BATCH_EXPORT_ZIP: "batch-export-zip",
-  EMAIL: "email",
-} as const;
-
-export type QueueName = (typeof QUEUE_NAMES)[keyof typeof QUEUE_NAMES];
+export { QUEUE_NAMES };
+export type { QueueName } from "@repo/events";
 
 // ── Job payload types ─────────────────────────────────────────────────────────
 

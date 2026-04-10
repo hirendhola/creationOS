@@ -7,7 +7,7 @@ import * as jose from "jose";
 
 interface AuthMiddlewareOptions {
   jwtPublicKey: string; // base64-encoded PEM
-  logger: Logger;
+  logger?: Logger;      // optional — defaults to console
   apiKeyLookup: (keyHash: string) => Promise<AuthUser | null>;
 }
 

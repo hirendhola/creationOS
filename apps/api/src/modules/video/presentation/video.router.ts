@@ -3,8 +3,8 @@ import { zValidator } from "@hono/zod-validator";
 import { z } from "zod";
 import { container } from "tsyringe";
 import type { AppContextVariables } from "../../../shared/types/context.js";
-import { authMiddleware } from "../../../shared/middleware/auth.middleware.js";
-import { TOKENS } from "../../../shared/tokens.js";
+import { createAuth } from "../../../shared/utils/create-auth.js";
+import { quotaGuard } from "../../../shared/middleware/quota-guard.middleware.js";
 import {
   CreateVideoHandler,
   GenerateVideoHandler,
@@ -13,7 +13,6 @@ import {
 } from "../application/commands/video.handlers.js";
 import { GetVideoHandler, ListVideosHandler } from "../application/queries/video.queries.js";
 import { AspectRatio, VideoStatus } from "@repo/types";
-import type { IUserRepository } from "../../auth/domain/user.repository.interface.js";
 import type { Env } from "@repo/config";
 import type { RedisClient } from "../../../infrastructure/cache/redis.client.js";
 
@@ -46,23 +45,7 @@ export function createVideoRouter(deps: {
   redis: RedisClient;
 }): Hono<{ Variables: AppContextVariables }> {
   const router = new Hono<{ Variables: AppContextVariables }>();
-
-  const auth = authMiddleware({
-    jwtPublicKey: deps.env.JWT_PUBLIC_KEY,
-    logger: undefined as never,
-    apiKeyLookup: async (keyHash) => {
-      const users = container.resolve<IUserRepository>(TOKENS.UserRepository);
-      const key = await users.findApiKeyByHash(keyHash);
-      if (!key || key.deletedAt) return null;
-      return {
-        userId: key.userId, workspaceId: key.workspaceId, email: "",
-        plan: "FREE" as import("@repo/types").WorkspacePlan,
-        role: "EDITOR" as import("@repo/types").WorkspaceMemberRole,
-        apiKeyScopes: key.scopes, isApiKey: true,
-      };
-    },
-  });
-
+  const auth = createAuth(deps.env);
   const wid = (c: Parameters<typeof auth>[0]) => c.get("user").workspaceId;
 
   // GET /videos
@@ -92,7 +75,8 @@ export function createVideoRouter(deps: {
   });
 
   // POST /videos/:id/generate — kick off HeyGen job
-  router.post("/:id/generate", auth, async (c) => {
+  // Guards: auth → quotaGuard (B1) → handler (credit deducted inside handler — B2)
+  router.post("/:id/generate", auth, quotaGuard(), async (c) => {
     const handler = container.resolve(GenerateVideoHandler);
     const video = await handler.execute({ videoId: c.req.param("id"), workspaceId: wid(c) });
     return c.json(video);

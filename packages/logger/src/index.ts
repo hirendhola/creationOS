@@ -33,15 +33,15 @@ export function createLogger(options?: { name?: string }) {
     level: isDev ? "debug" : "info",
     ...(isDev
       ? {
-          transport: {
-            target: "pino-pretty",
-            options: {
-              colorize: true,
-              translateTime: "HH:MM:ss.l",
-              ignore: "pid,hostname",
-            },
+        transport: {
+          target: "pino-pretty",
+          options: {
+            colorize: true,
+            translateTime: "HH:MM:ss.l",
+            ignore: "pid,hostname",
           },
-        }
+        },
+      }
       : {}),
     formatters: {
       level(label) {

@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { useWorkspaceContext } from "@/components/workspace-provider";
-import { useBrandKit, useUpdateBrandKit } from "@/hooks/use-brand-kit";
+import { useWorkspaceStore } from "@/stores/workspace.store";
+import { useBrandKit, useUpdateBrandKit } from "@/hooks/api/use-brand-kit";
 import { toast } from "sonner";
 
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@workspace/ui/components/card";
@@ -16,14 +16,14 @@ import {
 } from "@hugeicons/core-free-icons";
 
 export default function SettingsWorkspacePage() {
-  const { activeWorkspace } = useWorkspaceContext();
-  const { data: brandKit, isLoading: isLoadingBrand } = useBrandKit(activeWorkspace?.id || "");
+  const { activeWorkspaceId } = useWorkspaceStore();
+  const { data: brandKit, isLoading: isLoadingBrand } = useBrandKit(activeWorkspaceId || "");
   const { mutateAsync: updateBrand, isPending: isUpdatingBrand } = useUpdateBrandKit();
 
   const [primaryColor, setPrimaryColor] = useState(brandKit?.primaryColor || "#4F46E5");
   const [fontFamily, setFontFamily] = useState(brandKit?.fontFamily || "Geist Sans");
 
-  const [workspaceName, setWorkspaceName] = useState(activeWorkspace?.name || "CreationOS Default");
+  const [workspaceName, setWorkspaceName] = useState(activeWorkspaceId || "CreationOS Default");
 
   const handleUpdateWorkspace = (e: React.FormEvent) => {
     e.preventDefault();
@@ -32,10 +32,10 @@ export default function SettingsWorkspacePage() {
 
   const handleUpdateBrand = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!activeWorkspace) return;
+    if (!activeWorkspaceId) return;
     try {
       await updateBrand({
-        workspaceId: activeWorkspace.id,
+        workspaceId: activeWorkspaceId,
         payload: { primaryColor, fontFamily }
       });
       toast.success("Brand kit synced securely.");
@@ -80,7 +80,7 @@ export default function SettingsWorkspacePage() {
                </div>
                <div className="grid gap-3">
                  <Label className="text-xs uppercase tracking-widest opacity-70">Workspace ID</Label>
-                 <Input disabled value={activeWorkspace?.id || "ws_0x129A84"} className="h-11 rounded-lg font-mono text-sm opacity-50 cursor-not-allowed" />
+                 <Input disabled value={activeWorkspaceId || "ws_0x129A84"} className="h-11 rounded-lg font-mono text-sm opacity-50 cursor-not-allowed" />
                </div>
                <div className="pt-2 flex justify-start">
                   <Button type="submit" variant="secondary" className="gap-2 rounded-lg font-medium px-6 shadow-sm active:scale-[0.98]">

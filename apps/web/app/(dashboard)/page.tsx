@@ -4,7 +4,9 @@ import Link from "next/link";
 import { Button } from "@workspace/ui/components/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@workspace/ui/components/card";
 
+import { useWorkspaceStore } from "@/stores/workspace.store";
 export default function DashboardPage() {
+  const { activeWorkspaceId } = useWorkspaceStore();
   return (
     <div className="flex flex-col gap-8 w-full max-w-5xl mx-auto anime-fade-in pb-20">
       <div className="flex justify-between items-end">
@@ -64,7 +66,7 @@ export default function DashboardPage() {
               Connect your Meta Ads account to start pushing AI-generated creative directly to your audiences.
             </p>
           </div>
-          <a href={`http://localhost:3001/api/v1/workspaces/${activeWorkspace?.id}/meta/connect`}>
+          <a href={`http://localhost:3001/api/v1/workspaces/${activeWorkspaceId}/meta/connect`}>
             <Button variant="secondary" className="rounded-full shadow-sm">
               Connect Ad Account
             </Button>

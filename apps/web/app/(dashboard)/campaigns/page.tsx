@@ -1,7 +1,7 @@
 "use client";
 
-import { useWorkspaceContext } from "@/components/workspace-provider";
-import { useCampaigns } from "@/hooks/use-campaigns";
+import { useWorkspaceStore } from "@/stores/workspace.store";
+import { useCampaigns } from "@/hooks/api/use-campaigns";
 import Link from "next/link";
 import { Button } from "@workspace/ui/components/button";
 import { Card, CardContent } from "@workspace/ui/components/card";
@@ -9,15 +9,15 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import { Megaphone01Icon, PlusSignIcon, Loading02Icon } from "@hugeicons/core-free-icons";
 
 export default function CampaignsPage() {
-  const { activeWorkspace } = useWorkspaceContext();
-  const { data: campaigns, isLoading } = useCampaigns(activeWorkspace?.id || "");
+  const { activeWorkspaceId } = useWorkspaceStore();
+  const { data: campaigns, isLoading } = useCampaigns(activeWorkspaceId || "");
 
   return (
     <div className="flex flex-col gap-8 w-full max-w-5xl mx-auto pb-20 fade-in-up">
       <div className="flex justify-between items-end">
         <div className="flex flex-col gap-1">
           <h1 className="text-3xl tracking-tight font-semibold text-foreground">Campaigns</h1>
-          <p className="text-muted-foreground">{activeWorkspace?.name || "Your workspace"} marketing campaigns.</p>
+          <p className="text-muted-foreground">Manage your workspace marketing campaigns.</p>
         </div>
         <Link href="/dashboard/campaigns/new">
           <Button className="rounded-full gap-2 px-6 shadow-sm active:scale-[0.98] transition-transform">
@@ -35,7 +35,7 @@ export default function CampaignsPage() {
         </Card>
       ) : campaigns && campaigns.length > 0 ? (
         <div className="grid grid-cols-1 gap-4">
-          {campaigns.map(campaign => (
+          {campaigns.map((campaign: any) => (
              <Card key={campaign.id} className="rounded-[1.5rem] shadow-sm bg-background border-border/60 hover:border-primary/20 hover:shadow-md transition-all cursor-pointer group">
                <CardContent className="p-6 flex items-center justify-between">
                  <div className="flex items-center gap-4">

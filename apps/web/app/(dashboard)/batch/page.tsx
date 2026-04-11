@@ -1,7 +1,7 @@
 "use client";
 
-import { useWorkspaceContext } from "@/components/workspace-provider";
-import { useBatchJobs } from "@/hooks/use-batch";
+import { useWorkspaceStore } from "@/stores/workspace.store";
+import { useBatchJobs } from "@/hooks/api/use-batch";
 import { Card, CardContent } from "@workspace/ui/components/card";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { 
@@ -10,8 +10,8 @@ import {
 } from "@hugeicons/core-free-icons";
 
 export default function BatchTrackerPage() {
-  const { activeWorkspace } = useWorkspaceContext();
-  const { data: batches, isLoading } = useBatchJobs(activeWorkspace?.id || "");
+  const { activeWorkspaceId } = useWorkspaceStore();
+  const { data: batches, isLoading } = useBatchJobs(activeWorkspaceId || "");
 
   // Fallback mock data since backend might be empty during tests
   const activeBatches = batches || [

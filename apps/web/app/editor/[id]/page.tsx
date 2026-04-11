@@ -2,7 +2,7 @@
 
 import { use, useState } from "react";
 import Link from "next/link";
-import { useComposition, useExportVideo } from "@/hooks/use-editor";
+import { useComposition, useExportVideo } from "@/hooks/api/use-editor";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 

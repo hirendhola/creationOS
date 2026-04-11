@@ -1,9 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { useWorkspaceContext } from "@/components/workspace-provider";
-import { useCreateCampaign } from "@/hooks/use-campaigns";
-import { useGenerateScript } from "@/hooks/use-scripts";
+import { useWorkspaceStore } from "@/stores/workspace.store";
+import { useCreateCampaign } from "@/hooks/api/use-campaigns";
+import { useGenerateScript } from "@/hooks/api/use-scripts";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { toast } from "sonner";
@@ -20,7 +20,7 @@ type WizardStep = 1 | 2 | 3;
 
 export default function CampaignWizardPage() {
   const router = useRouter();
-  const { activeWorkspace } = useWorkspaceContext();
+  const { activeWorkspaceId } = useWorkspaceStore();
   
   // Mutations
   const { mutateAsync: createCampaign, isPending: isCreating } = useCreateCampaign();
@@ -44,11 +44,11 @@ export default function CampaignWizardPage() {
   };
 
   const handleGenerateScript = async () => {
-    if (!brief || !activeWorkspace) return toast.error("Provide a script brief.");
+    if (!brief || !activeWorkspaceId) return toast.error("Provide a script brief.");
     
     try {
       const data = await generateScript({
-        workspaceId: activeWorkspace.id,
+        workspaceId: activeWorkspaceId,
         brief,
         angle: goal,
       });
@@ -62,10 +62,10 @@ export default function CampaignWizardPage() {
   };
 
   const finalizeCampaign = async () => {
-    if (!activeWorkspace) return;
+    if (!activeWorkspaceId) return;
     try {
       await createCampaign({
-        workspaceId: activeWorkspace.id,
+        workspaceId: activeWorkspaceId,
         name: campaignName,
       });
       toast.success("Campaign launched!");

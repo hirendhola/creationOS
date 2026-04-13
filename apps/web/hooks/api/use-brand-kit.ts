@@ -1,41 +1,40 @@
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { apiClient } from "@/lib/api-client";
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { apiClient } from '@/lib/api-client'
+import { qk } from '@/lib/query-keys'
+import type { BrandKitInput } from '@/lib/validators/brand-kit.schema'
+
+// ─── Types ────────────────────────────────────────────────────────────────────
 
 export interface BrandKit {
-  id: string;
-  workspaceId: string;
-  primaryColor: string;
-  secondaryColor: string;
-  fontFamily: string;
-  logoUrl?: string;
-  createdAt: string;
+  id: string
+  workspaceId: string
+  primaryColor: string
+  secondaryColor: string | null
+  fontFamily: string | null
+  logoUrl: string | null
+  updatedAt: string
 }
+
+// ─── Hooks ────────────────────────────────────────────────────────────────────
 
 export function useBrandKit(workspaceId: string) {
   return useQuery({
-    queryKey: ["brand-kit", workspaceId],
+    queryKey: qk.brandKit.detail(workspaceId),
     queryFn: async () => {
-      const { data } = await apiClient.get<BrandKit>("/brand-kit", {
-         headers: { "x-workspace-id": workspaceId },
-      });
-      return data;
+      const { data } = await apiClient.get<BrandKit>('/brand-kit')
+      return data
     },
     enabled: !!workspaceId,
-  });
+  })
 }
 
-export function useUpdateBrandKit() {
-  const queryClient = useQueryClient();
-
+export function useUpsertBrandKit() {
+  const qc = useQueryClient()
   return useMutation({
-    mutationFn: async ({ workspaceId, payload }: { workspaceId: string; payload: Partial<BrandKit> }) => {
-      const { data } = await apiClient.put<BrandKit>("/brand-kit", payload, {
-         headers: { "x-workspace-id": workspaceId },
-      });
-      return data;
+    mutationFn: async (input: BrandKitInput) => {
+      const { data } = await apiClient.put<BrandKit>('/brand-kit', input)
+      return data
     },
-    onSuccess: (_, variables) => {
-      queryClient.invalidateQueries({ queryKey: ["brand-kit", variables.workspaceId] });
-    },
-  });
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['brand-kit'] }),
+  })
 }

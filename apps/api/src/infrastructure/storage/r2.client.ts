@@ -56,6 +56,16 @@ export class R2StorageClient {
     return getSignedUrl(this.s3, command, { expiresIn: expiresInSeconds });
   }
 
+  /** Generate a pre-signed upload (PUT) URL for direct browser-to-R2 uploads. */
+  async getUploadSignedUrl(key: string, contentType: string, expiresIn = 300): Promise<string> {
+    const command = new PutObjectCommand({
+      Bucket: this.bucket,
+      Key: key,
+      ContentType: contentType,
+    });
+    return getSignedUrl(this.s3, command, { expiresIn });
+  }
+
   /** Delete an object from R2. */
   async delete(key: string): Promise<void> {
     await this.s3.send(

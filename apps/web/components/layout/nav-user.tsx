@@ -1,120 +1,72 @@
-"use client";
+'use client'
 
-import { HugeiconsIcon } from "@hugeicons/react";
+import { useSession, useLogout } from '@/hooks/api/use-auth'
+import { HugeiconsIcon } from '@hugeicons/react'
 import {
-  TickDouble02Icon,
-  Notification02Icon,
-  ArrowUpDownIcon,
-  CreditCardIcon,
+  Settings01Icon,
   Logout01Icon,
-  SparklesIcon,
-} from "@hugeicons/core-free-icons";
-
-import {
-  Avatar,
-  AvatarFallback,
-  AvatarImage,
-} from "@workspace/ui/components/avatar";
+} from '@hugeicons/core-free-icons'
 import {
   DropdownMenu,
   DropdownMenuContent,
-  DropdownMenuGroup,
   DropdownMenuItem,
-  DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from "@workspace/ui/components/dropdown-menu";
-import {
-  SidebarMenu,
-  SidebarMenuButton,
-  SidebarMenuItem,
-  useSidebar,
-} from "@workspace/ui/components/sidebar";
+} from '@workspace/ui/components/dropdown-menu'
+import { Avatar, AvatarFallback } from '@workspace/ui/components/avatar'
+import { useRouter } from 'next/navigation'
 
-export function NavUser({
-  user,
-}: {
-  user: {
-    name: string;
-    email: string;
-    avatar: string;
-  };
-}) {
-  const { isMobile } = useSidebar();
+export function NavUser() {
+  const { data: user } = useSession()
+  const logout = useLogout()
+  const router = useRouter()
 
-  const handleLogout = async () => {
-    // API logic to be integrated here via tanstack mutation or window.location redirect
-    window.location.href = "/login";
-  };
+  const initials = user?.name
+    ? user.name.split(' ').map((n: string) => n[0]).join('').slice(0, 2).toUpperCase()
+    : 'U'
 
   return (
-    <SidebarMenu>
-      <SidebarMenuItem>
-        <DropdownMenu>
-          <DropdownMenuTrigger>
-            <SidebarMenuButton
-              size="lg"
-              className="data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground rounded-lg transition-transform active:scale-[0.98]"
-            >
-              <Avatar className="h-8 w-8 rounded-lg shadow-sm">
-                <AvatarImage src={user.avatar} alt={user.name} />
-                <AvatarFallback className="rounded-lg bg-neutral-200 dark:bg-neutral-800 text-xs font-semibold">{user.name.slice(0, 2).toUpperCase()}</AvatarFallback>
-              </Avatar>
-              <div className="grid flex-1 text-left text-sm leading-tight">
-                <span className="truncate font-semibold">{user.name}</span>
-                <span className="truncate text-xs opacity-70">{user.email}</span>
-              </div>
-              <HugeiconsIcon icon={ArrowUpDownIcon} strokeWidth={1.5} className="ml-auto size-4 opacity-50" />
-            </SidebarMenuButton>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent
-            className="w-[--radix-dropdown-menu-trigger-width] min-w-56 rounded-xl border border-border shadow-md"
-            side={isMobile ? "bottom" : "right"}
-            align="end"
-            sideOffset={4}
-          >
-            <DropdownMenuLabel className="p-0 font-normal">
-              <div className="flex items-center gap-2 px-1 py-1.5 text-left text-sm">
-                <Avatar className="h-8 w-8 rounded-lg">
-                  <AvatarImage src={user.avatar} alt={user.name} />
-                  <AvatarFallback className="rounded-lg bg-neutral-200 dark:bg-neutral-800 font-semibold">{user.name.slice(0, 2).toUpperCase()}</AvatarFallback>
-                </Avatar>
-                <div className="grid flex-1 text-left text-sm leading-tight">
-                  <span className="truncate font-semibold">{user.name}</span>
-                  <span className="truncate text-xs opacity-70">{user.email}</span>
-                </div>
-              </div>
-            </DropdownMenuLabel>
-            <DropdownMenuSeparator />
-            <DropdownMenuGroup>
-              <DropdownMenuItem className="cursor-pointer gap-2 focus:bg-indigo-50 dark:focus:bg-indigo-950/30">
-                <HugeiconsIcon icon={SparklesIcon} strokeWidth={1.5} className="size-4" />
-                Upgrade to Pro
-              </DropdownMenuItem>
-            </DropdownMenuGroup>
-            <DropdownMenuSeparator />
-            <DropdownMenuGroup>
-              <DropdownMenuItem className="cursor-pointer gap-2">
-                <HugeiconsIcon icon={TickDouble02Icon} strokeWidth={1.5} className="size-4" />
-                Account
-              </DropdownMenuItem>
-              <DropdownMenuItem className="cursor-pointer gap-2">
-                <HugeiconsIcon icon={CreditCardIcon} strokeWidth={1.5} className="size-4" />
-                Billing
-              </DropdownMenuItem>
-              <DropdownMenuItem className="cursor-pointer gap-2">
-                <HugeiconsIcon icon={Notification02Icon} strokeWidth={1.5} className="size-4" />
-                Notifications
-              </DropdownMenuItem>
-            </DropdownMenuGroup>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem onClick={handleLogout} className="cursor-pointer text-red-600 focus:bg-red-50 dark:focus:bg-red-950/20 gap-2 font-medium">
-              <HugeiconsIcon icon={Logout01Icon} strokeWidth={1.5} className="size-4" />
-              Log out
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
-      </SidebarMenuItem>
-    </SidebarMenu>
-  );
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        render={
+          <button className="flex items-center gap-2.5 w-full px-2 py-2 rounded-xl hover:bg-muted transition-colors text-left" />
+        }
+      >
+        <Avatar className="size-7 shrink-0">
+          <AvatarFallback className="text-[10px] font-semibold bg-indigo-100 text-indigo-700 dark:bg-indigo-900 dark:text-indigo-300">
+            {initials}
+          </AvatarFallback>
+        </Avatar>
+        <div className="flex flex-col min-w-0 flex-1">
+          <span className="text-sm font-medium truncate leading-tight">
+            {user?.name ?? 'User'}
+          </span>
+          <span className="text-[10px] text-muted-foreground truncate">
+            {user?.email ?? ''}
+          </span>
+        </div>
+      </DropdownMenuTrigger>
+
+      <DropdownMenuContent align="end" className="w-48 rounded-xl">
+        <DropdownMenuItem
+          onClick={() => router.push('/dashboard/settings')}
+          className="flex items-center gap-2 cursor-pointer"
+        >
+          <HugeiconsIcon icon={Settings01Icon} className="size-4" strokeWidth={1.5} />
+          Settings
+        </DropdownMenuItem>
+
+        <DropdownMenuSeparator />
+
+        <DropdownMenuItem
+          onClick={() => logout.mutate()}
+          disabled={logout.isPending}
+          className="flex items-center gap-2 cursor-pointer text-red-500 focus:text-red-500"
+        >
+          <HugeiconsIcon icon={Logout01Icon} className="size-4" strokeWidth={1.5} />
+          {logout.isPending ? 'Signing out…' : 'Sign out'}
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
 }

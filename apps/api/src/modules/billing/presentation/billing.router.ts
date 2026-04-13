@@ -9,6 +9,7 @@ import {
   GetSubscriptionHandler, GetVideoCreditsHandler,
   CheckQuotaHandler, HandleStripeWebhookHandler, ListInvoicesHandler,
 } from "../application/billing.handlers.js";
+import { CreateCheckoutSessionHandler } from "../application/checkout-session.handler.js";
 import type { IUserRepository } from "../../auth/domain/user.repository.interface.js";
 import type { Env } from "@repo/config";
 import type { RedisClient } from "../../../infrastructure/cache/redis.client.js";
@@ -70,6 +71,23 @@ export function createBillingRouter(deps: { env: Env; redis: RedisClient }): Hon
       rawBody,
       signature,
       stripeSecret: deps.env.STRIPE_WEBHOOK_SECRET,
+    }));
+  });
+
+  // POST /billing/checkout-session — create Stripe Embedded Checkout session
+  router.post("/checkout-session", auth, zValidator("json", z.object({
+    planId: z.enum(["PRO", "AGENCY"]),
+  })), async (c) => {
+    const { planId } = c.req.valid("json");
+    const user = c.get("user");
+    const h = container.resolve(CreateCheckoutSessionHandler);
+    const origin = c.req.header("origin") ?? deps.env.CORS_ORIGINS.split(",")[0]?.trim();
+    return c.json(await h.execute({
+      workspaceId: user.workspaceId,
+      userId: user.userId,
+      planId,
+      successUrl: `${origin}/dashboard/settings/billing?checkout=success`,
+      cancelUrl: `${origin}/dashboard/settings/billing`,
     }));
   });
 

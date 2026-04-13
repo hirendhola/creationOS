@@ -17,6 +17,8 @@ import { createAnalyticsRouter } from "./modules/analytics/presentation/analytic
 import { createBillingRouter } from "./modules/billing/presentation/billing.router.js";
 import { createNotificationRouter } from "./modules/notification/presentation/notification.router.js";
 import { createBrandKitRouter } from "./modules/brand-kit/presentation/brand-kit.router.js";
+import { createUploadRouter } from "./modules/upload/presentation/upload.router.js";
+import { createSocketServer } from "./socket.server.js";
 
 const logger = createLogger({ name: "api" });
 
@@ -64,6 +66,7 @@ async function bootstrap(): Promise<void> {
       { prefix: "/billing",       router: createBillingRouter(routerDeps) },
       { prefix: "/notifications", router: createNotificationRouter(routerDeps) },
       { prefix: "/brand-kit",     router: createBrandKitRouter(routerDeps) },
+      { prefix: "/upload",        router: createUploadRouter(routerDeps) },
     ],
   });
 
@@ -100,20 +103,24 @@ async function bootstrap(): Promise<void> {
     });
   });
 
-  // ── Start server ───────────────────────────────────────────────────────────
+  // ── Start server (Bun native HTTP + socket.io on same port) ──────────────
   const port = env.PORT;
-  const server = Bun.serve({ port, fetch: app.fetch });
+  const bunServer = Bun.serve({ port, fetch: app.fetch });
+
+  // Attach socket.io to the Bun server — same port, WS upgrade path is "/socket.io/"
+  createSocketServer(bunServer, { env, logger });
 
   logger.info(`✅ API server running on http://localhost:${port}`);
   logger.info(`   → Health:  http://localhost:${port}/health/ready`);
   logger.info(`   → Metrics: http://localhost:${port}/metrics`);
+  logger.info(`   → WS:      ws://localhost:${port}/socket.io/`);
   logger.info(`   → Mode:    ${env.NODE_ENV}`);
-  logger.info(`   → Modules: 12 routers mounted`);
+  logger.info(`   → Modules: 13 routers mounted (incl. /upload)`);
 
   // ── Graceful shutdown ──────────────────────────────────────────────────────
   const shutdown = async (signal: string) => {
     logger.info(`[${signal}] Shutting down gracefully...`);
-    server.stop(true);
+    bunServer.stop(true);
     await Promise.all(queueList.map((q) => q.close()));
     await prisma.$disconnect();
     redis.disconnect();

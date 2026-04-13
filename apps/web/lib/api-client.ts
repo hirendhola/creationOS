@@ -1,37 +1,64 @@
-import axios from "axios";
+import axios from 'axios'
+import { useAuthStore } from '@/stores/auth.store'
+import { useWorkspaceStore } from '@/stores/workspace.store'
+import { BYPASS_AUTH } from '@/lib/dev-config'
 
-// Construct the base API URL (e.g. http://localhost:8080/api/v1)
-const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3000/api";
+// ─── Axios Instance ───────────────────────────────────────────────────────────
 
 export const apiClient = axios.create({
-  baseURL: API_URL,
-  withCredentials: true, // Crucial for Better Auth to pass session cookies
+  baseURL: process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001/api/v1',
+  withCredentials: true,
   headers: {
-    "Content-Type": "application/json",
+    'Content-Type': 'application/json',
   },
-});
+})
 
-// For routes that strictly require a Bearer token if not using cookies
+// ─── Request Interceptor ──────────────────────────────────────────────────────
+// Attaches auth token + active workspace ID on every request.
+
 apiClient.interceptors.request.use((config) => {
-  // If we store an explicit access token (e.g. from a custom external integration), attach it
-  const token = typeof window !== "undefined" ? localStorage.getItem("accessToken") : null;
-  if (token) {
-    config.headers.Authorization = `Bearer ${token}`;
-  }
-  return config;
-});
+  const token = useAuthStore.getState().token
+  const workspaceId = useWorkspaceStore.getState().activeWorkspaceId
 
-// Global error handler for responses
+  if (token) {
+    config.headers['Authorization'] = `Bearer ${token}`
+  }
+
+  if (workspaceId) {
+    config.headers['x-workspace-id'] = workspaceId
+  }
+
+  return config
+})
+
+// ─── Response Interceptor ─────────────────────────────────────────────────────
+// Handles 401 globally: clears auth state, redirects to login.
+// Skip redirect in dev bypass mode.
+
 apiClient.interceptors.response.use(
   (response) => response,
   (error) => {
-    // We can add global toast errors here later (e.g., if err.response.status === 402, show Quota Error)
-    if (error.response?.status === 401) {
-      // Trigger logout or refresh token logic
-      if (typeof window !== "undefined" && window.location.pathname !== "/login") {
-        window.location.href = "/login";
+    if (error.response?.status === 401 && !BYPASS_AUTH) {
+      useAuthStore.getState().clear()
+      useWorkspaceStore.getState().clear()
+      if (typeof window !== 'undefined') {
+        window.location.href = '/login'
       }
     }
-    return Promise.reject(error);
+    return Promise.reject(error)
   }
-);
+)
+
+// ─── Helper: extract readable error message ────────────────────────────────────
+
+export function getApiErrorMessage(error: unknown): string {
+  if (axios.isAxiosError(error)) {
+    const msg =
+      error.response?.data?.message ??
+      error.response?.data?.error ??
+      error.message
+    return typeof msg === 'string' ? msg : 'An unexpected error occurred'
+  }
+  if (error instanceof Error) return error.message
+  return 'An unexpected error occurred'
+}

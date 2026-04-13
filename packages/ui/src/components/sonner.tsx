@@ -5,12 +5,15 @@ import { Toaster as Sonner, type ToasterProps } from "sonner"
 import { HugeiconsIcon } from "@hugeicons/react"
 import { CheckmarkCircle02Icon, InformationCircleIcon, Alert02Icon, MultiplicationSignCircleIcon, Loading03Icon } from "@hugeicons/core-free-icons"
 
-const Toaster = ({ ...props }: ToasterProps) => {
-  const { theme = "system" } = useTheme()
+const Toaster = ({ theme: themeProp, ...props }: ToasterProps) => {
+  const { resolvedTheme } = useTheme()
+  // Ensure theme is never undefined to satisfy exactOptionalPropertyTypes
+  const theme: 'light' | 'dark' | 'system' =
+    (themeProp ?? (resolvedTheme as 'light' | 'dark' | 'system')) ?? 'system'
 
   return (
     <Sonner
-      theme={theme as ToasterProps["theme"]}
+      theme={theme}
       className="toaster group"
       icons={{
         success: (
